@@ -3,10 +3,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
+import AuthLayout from "@/app/components/AuthLayout";
 
 export default function AdminLogin() {
   const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,112 +20,71 @@ export default function AdminLogin() {
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-    if (error) {
-      setError("Email hoặc mật khẩu không chính xác.");
+      if (loginError) {
+        setError("Email hoặc mật khẩu không chính xác.");
+        return;
+      }
+
+      router.push("/admin");
+    } catch {
+      setError("Không thể kết nối máy chủ.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    router.push("/admin");
   }
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      display: "grid",
-      placeItems: "center",
-      background: "#f3f6fb",
-      padding: 20
-    }}>
-      <form onSubmit={handleLogin} style={{
-        width: "100%",
-        maxWidth: 420,
-        background: "white",
-        padding: 36,
-        borderRadius: 18,
-        boxShadow: "0 8px 35px #00000010"
-      }}>
-        <h1 style={{ color: "#123b70", marginBottom: 8 }}>
-          ĐOÀN – HỘI BMU
-        </h1>
+    <AuthLayout
+      activeTab="admin"
+      footer={
+        <>
+          Bạn là sinh viên?{" "}
+          <Link href="/sinh-vien/dang-nhap">
+            Đăng nhập tại đây
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleLogin} className="auth-form">
+        <label>Email quản trị viên</label>
 
-        <h2 style={{ marginBottom: 8 }}>Đăng nhập quản trị</h2>
-        <p style={{ color: "#64748b", marginBottom: 24 }}>
-          Vui lòng đăng nhập để tiếp tục.
-        </p>
-
-        <label>Email</label>
         <input
           type="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Nhập email"
-          style={inputStyle}
+          placeholder="Nhập email quản trị viên"
+          autoComplete="username"
         />
 
         <label>Mật khẩu</label>
+
         <input
           type="password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Nhập mật khẩu"
-          style={inputStyle}
+          autoComplete="current-password"
         />
 
-        {error && (
-          <p style={{ color: "#dc2626", marginBottom: 16 }}>{error}</p>
-        )}
+        {error && <p className="auth-error">{error}</p>}
 
-        <button type="submit" disabled={loading} style={{
-          width: "100%",
-          padding: 14,
-          background: "#174783",
-          color: "white",
-          border: 0,
-          borderRadius: 10,
-          fontWeight: 600,
-          cursor: "pointer"
-        }}>
-          {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+        <button
+          type="submit"
+          disabled={loading}
+          className="auth-submit"
+        >
+          {loading ? "ĐANG ĐĂNG NHẬP..." : "ĐĂNG NHẬP"}
         </button>
-        <p style={{
-  textAlign: "center",
-  marginTop: 20,
-  marginBottom: 0,
-  color: "#64748b",
-  fontSize: 14
-}}>
-  Bạn là sinh viên?{" "}
-  <a
-    href="/sinh-vien/dang-nhap"
-    style={{
-      color: "#174783",
-      fontWeight: 600,
-      textDecoration: "none"
-    }}
-  >
-    Đăng nhập tại đây
-  </a>
-</p>
       </form>
-    </main>
+    </AuthLayout>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  display: "block",
-  width: "100%",
-  padding: 13,
-  marginTop: 8,
-  marginBottom: 20,
-  border: "1px solid #d1d5db",
-  borderRadius: 8,
-  boxSizing: "border-box"
-};

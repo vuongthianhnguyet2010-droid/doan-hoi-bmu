@@ -1,26 +1,822 @@
+
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* =========================================
+   1. THIẾT LẬP CHUNG
+========================================= */
 
-@theme inline {
+:root {
+  --background: #fffafa;
+  --foreground: #242424;
+  --brand-red: #b51225;
+  --brand-red-dark: #8f0d1d;
+  --brand-red-light: #fff0f1;
+  --brand-gold: #d7b46a;
+  --border: #eadcdd;
+  --muted: #777777;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-mono: Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
+  min-height: 100vh;
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button {
+  font-family: inherit;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  outline-color: var(--brand-red);
+}
+
+table {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+th {
+  color: var(--brand-red);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+::selection {
+  background: #f5c7cc;
+  color: #7f1020;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d9a1a7;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #fff5f5;
+}
+
+/* =========================================
+   2. MÀN HÌNH ĐĂNG NHẬP
+========================================= */
+
+.auth-screen {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 600px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 20px 115px;
+  overflow: hidden;
+  background: #fffdfd;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* =========================================
+   3. NỀN TRỐNG ĐỒNG
+========================================= */
+
+.auth-drum-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url("/trong-dong-bg.webp");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* =========================================
+   4. NỘI DUNG CHÍNH
+========================================= */
+
+.auth-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 590px;
+  margin: auto;
+}
+
+/* =========================================
+   5. CỤM LOGO
+========================================= */
+
+.auth-logos {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  height: 76px;
+  margin: 0 auto 12px;
+}
+
+.auth-logos img {
+  display: block;
+  object-fit: contain;
+  max-height: 76px;
+}
+
+.auth-logos img:first-child,
+.auth-logos img:last-child {
+  width: 76px;
+  height: 76px;
+}
+
+.auth-logos img:nth-child(2) {
+  width: 215px;
+  height: 76px;
+}
+
+/* =========================================
+   6. KHUNG ĐĂNG NHẬP
+========================================= */
+
+.auth-card {
+  width: 100%;
+  padding: 21px 30px 22px;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 32px;
+  box-shadow: 0 8px 32px rgba(90, 25, 25, 0.10);
+}
+
+/* Tiêu đề hệ thống */
+
+.auth-title {
+  color: #bd3038;
+  text-align: center;
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+/* Tiêu đề đăng nhập */
+
+.auth-heading {
+  color: #080808;
+  text-align: center;
+  font-size: 25px;
+  line-height: 1.2;
+  font-weight: 700;
+  margin: 0 0 17px;
+}
+
+/* =========================================
+   7. TAB SINH VIÊN - QUẢN TRỊ
+========================================= */
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 5px;
+  margin-bottom: 19px;
+  border-radius: 15px;
+  background: #e3e6e8;
+}
+
+.auth-tab {
+  min-height: 58px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 12px;
+  color: #111;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  transition: background 0.2s ease;
+}
+
+.auth-tab:hover {
+  color: #bd3038;
+}
+
+.auth-tab.selected {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+}
+
+/* =========================================
+   8. FORM ĐĂNG NHẬP
+========================================= */
+
+.auth-form {
+  width: 100%;
+}
+
+.auth-form label {
+  display: block;
+  color: #111;
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 7px 3px;
+}
+
+.auth-form input {
+  display: block;
+  width: 100%;
+  height: 54px;
+  padding: 0 15px;
+  margin: 0 0 16px;
+  border: 1px solid #c8c8c8;
+  border-radius: 13px;
+  background: #fff;
+  color: #222;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  outline: none;
+}
+
+.auth-form input:focus {
+  border-color: #bd3038;
+  box-shadow: 0 0 0 3px rgba(189, 48, 56, 0.10);
+}
+
+.auth-form input::placeholder {
+  color: #aaa;
+}
+
+/* =========================================
+   9. NÚT ĐĂNG NHẬP
+========================================= */
+
+.auth-submit {
+  display: block;
+  width: 100%;
+  height: 59px;
+  margin-top: 3px;
+  border: 0;
+  border-radius: 13px;
+  background: #c82e35;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.auth-submit:hover {
+  background: #a91f2a;
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   10. THÔNG BÁO LỖI
+========================================= */
+
+.auth-error {
+  color: #dc2626;
+  font-size: 14px;
+  margin: -5px 0 15px;
+}
+
+/* =========================================
+   11. QUÊN MẬT KHẨU
+========================================= */
+
+.auth-forgot {
+  display: block;
+  width: fit-content;
+  margin: 12px auto 0;
+  color: #555;
+  font-size: 15px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.auth-forgot:hover {
+  color: #bd3038;
+  text-decoration: underline;
+}
+
+/* =========================================
+   12. FOOTER
+========================================= */
+
+.auth-footer {
+  text-align: center;
+  color: #333;
+  font-size: 15px;
+  margin-top: 19px;
+}
+
+.auth-footer a {
+  color: #bd3038;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-footer a:hover {
+  text-decoration: underline;
+}
+
+/* =========================================
+   13. SÓNG ĐỎ PHÍA DƯỚI
+========================================= */
+
+.auth-waves {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 155px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-wave {
+  position: absolute;
+  width: 125%;
+  left: -10%;
+  border-radius: 50% 50% 0 0;
+}
+
+.auth-wave-light {
+  height: 125px;
+  bottom: -85px;
+  background: #f5b5b9;
+  transform: rotate(4deg);
+}
+
+.auth-wave-red {
+  height: 100px;
+  bottom: -80px;
+  background: #e60012;
+  transform: rotate(-3deg);
+}
+
+.auth-wave-dark {
+  height: 65px;
+  bottom: -58px;
+  background: #a9000d;
+  transform: rotate(2deg);
+}
+
+/* =========================================
+   14. MÀN HÌNH LAPTOP THẤP
+========================================= */
+
+@media (max-height: 800px) and (min-width: 601px) {
+  .auth-screen {
+    padding-top: 8px;
+    padding-bottom: 100px;
+  }
+
+  .auth-content {
+    max-width: 550px;
+  }
+
+  .auth-logos {
+    height: 68px;
+    margin-bottom: 8px;
+  }
+
+  .auth-logos img {
+    max-height: 66px;
+  }
+
+  .auth-logos img:first-child,
+  .auth-logos img:last-child {
+    width: 66px;
+    height: 66px;
+  }
+
+  .auth-logos img:nth-child(2) {
+    width: 190px;
+    height: 66px;
+  }
+
+  .auth-card {
+    padding: 17px 26px 18px;
+  }
+
+  .auth-title {
+    font-size: 23px;
+    margin-bottom: 9px;
+  }
+
+  .auth-heading {
+    font-size: 23px;
+    margin-bottom: 13px;
+  }
+
+  .auth-tabs {
+    margin-bottom: 15px;
+  }
+
+  .auth-tab {
+    min-height: 51px;
+  }
+
+  .auth-form label {
+    font-size: 16px;
+  }
+
+  .auth-form input {
+    height: 49px;
+    margin-bottom: 12px;
+  }
+
+  .auth-submit {
+    height: 54px;
+    font-size: 18px;
+  }
+
+  .auth-footer {
+    margin-top: 14px;
+  }
+
+  .auth-waves {
+    height: 120px;
+  }
+}
+
+/* =========================================
+   15. ĐIỆN THOẠI
+========================================= */
+
+@media (max-width: 600px) {
+  .auth-screen {
+    min-height: 100svh;
+    height: auto;
+    padding: 22px 14px 120px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .auth-drum-background {
+    background-position: center center;
+    background-size: auto 100%;
+  }
+
+  .auth-content {
+    max-width: 460px;
+  }
+
+  .auth-logos {
+    height: 65px;
+    gap: 0;
+    margin-bottom: 17px;
+  }
+
+  .auth-logos img {
+    height: 62px;
+    width: auto;
+    max-width: 31%;
+  }
+
+  .auth-logos img:first-child,
+  .auth-logos img:last-child {
+    width: 62px;
+    height: 62px;
+  }
+
+  .auth-logos img:nth-child(2) {
+    width: 170px;
+    height: 62px;
+  }
+
+  .auth-card {
+    padding: 23px 19px 24px;
+    border-radius: 27px;
+  }
+
+  .auth-title {
+    font-size: 21px;
+    margin-bottom: 13px;
+  }
+
+  .auth-heading {
+    font-size: 24px;
+    margin-bottom: 18px;
+  }
+
+  .auth-tabs {
+    margin-bottom: 22px;
+  }
+
+  .auth-tab {
+    min-height: 55px;
+    font-size: 16px;
+  }
+
+  .auth-form label {
+    font-size: 16px;
+  }
+
+  .auth-form input {
+    height: 55px;
+    font-size: 16px;
+    border-radius: 13px;
+  }
+
+  .auth-submit {
+    height: 59px;
+    font-size: 18px;
+  }
+
+  .auth-forgot {
+    font-size: 14px;
+    margin-top: 11px;
+  }
+
+  .auth-footer {
+    font-size: 14px;
+    margin-top: 20px;
+  }
+
+  .auth-waves {
+    height: 105px;
+  }
+
+  .auth-wave-light {
+    height: 90px;
+    bottom: -65px;
+  }
+
+  .auth-wave-red {
+    height: 75px;
+    bottom: -60px;
+  }
+
+  .auth-wave-dark {
+    height: 55px;
+    bottom: -48px;
+  }
+}
+
+/* =========================================
+   16. FIX KÍCH THƯỚC GIAO DIỆN ĐĂNG NHẬP
+========================================= */
+
+/* Căn toàn bộ nội dung giữa màn hình */
+
+.auth-screen {
+  height: 100vh !important;
+  height: 100svh !important;
+  min-height: 0 !important;
+  padding: 12px 20px 95px !important;
+  overflow: hidden !important;
+}
+
+.auth-content {
+  width: 100% !important;
+  max-width: 500px !important;
+  margin: auto !important;
+  flex-shrink: 1;
+}
+
+/* Thu nhỏ và gom logo */
+
+.auth-logos {
+  height: 62px !important;
+  gap: 0 !important;
+  margin: 0 auto 9px !important;
+}
+
+.auth-logos > img {
+  display: block !important;
+  object-fit: contain !important;
+  max-height: 60px !important;
+}
+
+.auth-logos > img:first-child,
+.auth-logos > img:last-child {
+  width: 60px !important;
+  height: 60px !important;
+}
+
+.auth-logos > img:nth-child(2) {
+  width: 170px !important;
+  height: 60px !important;
+}
+
+/* Thu nhỏ khung trắng */
+
+.auth-card {
+  width: 100% !important;
+  padding: 18px 25px 17px !important;
+  border-radius: 27px !important;
+}
+
+/* Tiêu đề */
+
+.auth-title {
+  font-size: 21px !important;
+  line-height: 1.25 !important;
+  margin-bottom: 9px !important;
+}
+
+.auth-heading {
+  font-size: 22px !important;
+  margin-bottom: 13px !important;
+}
+
+/* Hai tab */
+
+.auth-tabs {
+  padding: 4px !important;
+  gap: 4px !important;
+  margin-bottom: 15px !important;
+  border-radius: 12px !important;
+}
+
+.auth-tab {
+  min-height: 48px !important;
+  font-size: 16px !important;
+  border-radius: 10px !important;
+}
+
+/* Nhãn và ô nhập */
+
+.auth-form label {
+  font-size: 15px !important;
+  margin-bottom: 5px !important;
+}
+
+.auth-form input {
+  height: 46px !important;
+  padding: 0 13px !important;
+  margin-bottom: 12px !important;
+  border-radius: 11px !important;
+  font-size: 15px !important;
+}
+
+/* Nút đăng nhập */
+
+.auth-submit {
+  height: 50px !important;
+  margin-top: 2px !important;
+  border-radius: 11px !important;
+  font-size: 17px !important;
+}
+
+/* Footer */
+
+.auth-footer {
+  font-size: 14px !important;
+  margin-top: 14px !important;
+}
+
+.auth-forgot {
+  font-size: 14px !important;
+  margin-top: 9px !important;
+}
+
+/* Laptop có chiều cao thấp */
+
+@media (min-width: 601px) and (max-height: 800px) {
+  .auth-screen {
+    padding: 8px 15px 80px !important;
+  }
+
+  .auth-content {
+    max-width: 460px !important;
+  }
+
+  .auth-logos {
+    height: 53px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .auth-logos > img:first-child,
+  .auth-logos > img:last-child {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .auth-logos > img:nth-child(2) {
+    width: 150px !important;
+    height: 52px !important;
+  }
+
+  .auth-card {
+    padding: 14px 22px !important;
+  }
+
+  .auth-title {
+    font-size: 19px !important;
+    margin-bottom: 7px !important;
+  }
+
+  .auth-heading {
+    font-size: 20px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .auth-tabs {
+    margin-bottom: 12px !important;
+  }
+
+  .auth-tab {
+    min-height: 43px !important;
+  }
+
+  .auth-form input {
+    height: 42px !important;
+    margin-bottom: 9px !important;
+  }
+
+  .auth-submit {
+    height: 45px !important;
+  }
+
+  .auth-footer {
+    margin-top: 10px !important;
+  }
+
+  .auth-waves {
+    height: 95px !important;
+  }
+}
+
+/* Điện thoại */
+
+@media (max-width: 600px) {
+  .auth-screen {
+    height: auto !important;
+    min-height: 100svh !important;
+    padding: 20px 14px 120px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .auth-content {
+    max-width: 400px !important;
+  }
+
+  .auth-logos {
+    height: 58px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .auth-logos > img:first-child,
+  .auth-logos > img:last-child {
+    width: 55px !important;
+    height: 55px !important;
+  }
+
+  .auth-logos > img:nth-child(2) {
+    width: 155px !important;
+    height: 55px !important;
+  }
+
+  .auth-card {
+    padding: 20px 17px !important;
+  }
 }

@@ -36,6 +36,8 @@ type Program = {
   trang_thai_gcn: string;
 };
 
+const FONT = "Arial, Helvetica, sans-serif";
+
 export default function StudentPage() {
   const router = useRouter();
 
@@ -46,22 +48,18 @@ export default function StudentPage() {
   const [error, setError] = useState("");
   const [viewingId, setViewingId] = useState("");
 
-  // Chỉnh sửa thông tin
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editClass, setEditClass] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [editMessage, setEditMessage] = useState("");
 
-  // Đổi mật khẩu
   const [pwOpen, setPwOpen] = useState(false);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
   const [pwMessage, setPwMessage] = useState("");
-
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -115,7 +113,6 @@ export default function StudentPage() {
     router.replace("/sinh-vien/dang-nhap");
   }
 
-  // Mở form chỉnh sửa
   function openEditProfile() {
     if (!student) return;
 
@@ -125,7 +122,6 @@ export default function StudentPage() {
     setEditOpen(true);
   }
 
-  // Lưu thông tin
   async function handleUpdateProfile() {
     if (!editName.trim()) {
       setEditMessage("Họ và tên không được để trống.");
@@ -182,7 +178,6 @@ export default function StudentPage() {
     }
   }
 
-  // Mở form đổi mật khẩu
   function openChangePassword() {
     setOldPassword("");
     setNewPassword("");
@@ -191,7 +186,6 @@ export default function StudentPage() {
     setPwOpen(true);
   }
 
-  // Đổi mật khẩu
   async function handleChangePassword() {
     if (!oldPassword || !newPassword || !confirmPassword) {
       setPwMessage("Vui lòng nhập đầy đủ thông tin.");
@@ -300,7 +294,6 @@ export default function StudentPage() {
     }
   }
 
-  // Lọc chương trình theo tên
   const filteredPrograms = programs.filter((item) =>
     item.program?.ten_chuong_trinh
       ?.toLowerCase()
@@ -308,18 +301,21 @@ export default function StudentPage() {
   );
 
   if (loading) {
-    return <main style={mainStyle}>Đang tải thông tin...</main>;
+    return (
+      <main className="student-loading">
+        <div className="loading-spinner" />
+        <p>Đang tải thông tin sinh viên...</p>
+      </main>
+    );
   }
 
   if (error || !student) {
     return (
-      <main style={mainStyle}>
-        <section style={cardStyle}>
+      <main className="student-error-page">
+        <section className="student-error-card">
           <h2>Không thể truy cập</h2>
-          <p style={{ color: "#dc2626" }}>
-            {error || "Không tìm thấy hồ sơ."}
-          </p>
-          <button onClick={handleLogout} style={buttonStyle}>
+          <p>{error || "Không tìm thấy hồ sơ sinh viên."}</p>
+          <button onClick={handleLogout} className="student-logout-btn">
             Đăng xuất
           </button>
         </section>
@@ -328,230 +324,172 @@ export default function StudentPage() {
   }
 
   return (
-    <main style={mainStyle}>
-
-      {/* HEADER + HỒ SƠ SINH VIÊN */}
-      <div className="student-mobile-panel">
-
-        {/* LOGO LUÔN HIỂN THỊ */}
-        <div className="student-logo">
-          <img
-            src="/logo-doan-hoi-bmu.png"
-            alt="ĐOÀN – HỘI BMU"
-            style={{ width: 220, height: "auto", objectFit: "contain" }}
-          />
-          <p style={{ marginBottom: 0, color: "#64748b" }}>
-            HỆ THỐNG QUẢN LÝ HOẠT ĐỘNG
-          </p>
+    <main className="student-page">
+      {/* HEADER */}
+      <header className="student-header">
+        <div className="student-header-logos">
+          <img src="/logo-doan.png" alt="Đoàn Thanh niên" />
+          <img src="/logo-bmu.png" alt="Đại học Y Dược BMU" />
+          <img src="/logo-hoi-sinh-vien.png" alt="Hội Sinh viên" />
         </div>
 
-        {/* DÒNG RÚT GỌN */}
-        <div className="mobile-greeting">
-          <strong>Xin chào, {student.ho_ten}!</strong>
-
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="mobile-menu-toggle"
-          >
-            {mobileMenuOpen ? "▲ Thu gọn" : "☰ Menu"}
-          </button>
+        <div className="student-header-title">
+          <h1>HỆ THỐNG QUẢN LÝ HOẠT ĐỘNG BMU</h1>
+          <p>TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT</p>
         </div>
 
-        {/* NỘI DUNG MENU */}
-        <div className={`student-panel-content ${mobileMenuOpen ? "open" : ""}`}>
-          <header className="student-header">
-            <button onClick={handleLogout} style={buttonStyle}>
-              Đăng xuất
+        <button onClick={handleLogout} className="student-logout-btn">
+          ĐĂNG XUẤT
+        </button>
+      </header>
+
+      {/* NỘI DUNG TRANG CHỦ */}
+      <div className="student-container">
+        <section className="student-main-card">
+          <div className="student-welcome">
+            <h2>
+              <span className="welcome-icon">👋</span>
+              Chào mừng bạn đến với hệ thống,
+            </h2>
+            <div className="welcome-line" />
+          </div>
+
+          {/* THÔNG TIN SINH VIÊN */}
+          <div className="student-info-grid">
+            <div className="student-info-card">
+              <span>Họ và tên</span>
+              <strong>{student.ho_ten}</strong>
+            </div>
+
+            <div className="student-info-card">
+              <span>Mã số sinh viên</span>
+              <strong>{student.mssv}</strong>
+            </div>
+
+            <div className="student-info-card">
+              <span>Lớp</span>
+              <strong>{student.lop || "Chưa cập nhật"}</strong>
+            </div>
+          </div>
+
+          {/* CHỨC NĂNG */}
+          <div className="student-actions">
+            <button onClick={openEditProfile} className="student-action-btn">
+              <span className="action-icon">👤</span>
+              Thông tin sinh viên
             </button>
-          </header>
 
-          <section style={cardStyle}>
-            <p style={{ color: "#64748b" }}>
-              Chào mừng bạn đến với hệ thống giấy chứng nhận Đoàn – Hội BMU.
-            </p>
+            <button
+              onClick={openChangePassword}
+              className="student-action-btn"
+            >
+              <span className="action-icon">🔐</span>
+              Đổi mật khẩu
+            </button>
+          </div>
 
-            <div style={infoStyle}>
-              <Info label="Mã số sinh viên" value={student.mssv} />
-              <Info label="Họ và tên" value={student.ho_ten} />
-              <Info label="Lớp" value={student.lop || "Chưa cập nhật"} />
-              <Info label="Email" value={student.email || "Chưa cập nhật"} />
-            </div>
-
-            <div style={actionGroupStyle}>
-              <button onClick={openEditProfile} style={editButtonStyle}>
-                Thông tin cá nhân
-              </button>
-
-              <button onClick={openChangePassword} style={passwordButtonStyle}>
-                🔐 Đổi mật khẩu
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <style jsx>{`
-        .student-logo {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          text-align: center;
-          margin-bottom: 16px;
-          background: white;
-          padding: 16px;
-          border-radius: 12px;
-        }
-
-        .mobile-greeting {
-          display: none;
-        }
-
-        .student-panel-content {
-          display: block;
-        }
-
-        @media (max-width: 768px) {
-          .student-logo {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            margin-bottom: 16px;
-            background: white;
-            padding: 16px;
-            border-radius: 12px;
-          }
-
-          .mobile-greeting {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 12px 16px;
-            background: #fff;
-            border-radius: 12px;
-            color: #174783;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-          }
-
-          .mobile-greeting strong {
-            font-size: 15px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-
-          .mobile-menu-toggle {
-            flex-shrink: 0;
-            border: none;
-            background: #174783;
-            color: white;
-            padding: 9px 12px;
-            border-radius: 8px;
-            cursor: pointer;
-          }
-
-          .student-panel-content {
-            display: none;
-          }
-
-          .student-panel-content.open {
-            display: block;
-          }
-
-          .student-header {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: 12px;
-          }
-        }
-      `}</style>
-
-      {/* DANH SÁCH CHƯƠNG TRÌNH */}
-      <section style={cardStyle}>
-        <h2 style={{ color: "#174783", marginTop: 0 }}>
-          Chương trình đã tham gia
-        </h2>
-
-        {programs.length === 0 ? (
-          <p style={{ color: "#64748b" }}>
-            Bạn chưa có chương trình tham gia nào.
-          </p>
-        ) : (
-          <>
-            {/* THANH TÌM KIẾM */}
-            <div style={{ position: "relative", marginBottom: 20 }}>
-              <span
-                style={{
-                  position: "absolute",
-                  left: 14,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  fontSize: 18,
-                  color: "#64748b",
-                }}
+          {/* TÌM KIẾM */}
+          <div className="student-search">
+            <span>🔍</span>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm kiếm tên chương trình..."
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm("")}
+                aria-label="Xóa tìm kiếm"
               >
-                🔍
-              </span>
+                ×
+              </button>
+            )}
+          </div>
 
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm kiếm tên chương trình..."
-                style={{
-                  ...inputStyle,
-                  paddingLeft: 44,
-                  borderRadius: 12,
-                  border: "1px solid #cbd5e1",
-                }}
-              />
+          {/* DANH SÁCH CHƯƠNG TRÌNH */}
+          <section className="student-program-section">
+            <div className="student-program-heading">
+              <div>
+                <h2>Chương trình đã tham gia</h2>
+                <p>
+                  Danh sách các chương trình Đoàn – Hội bạn đã tham gia
+                </p>
+              </div>
+
+              <span className="program-count">
+                {filteredPrograms.length} chương trình
+              </span>
             </div>
 
-            {filteredPrograms.length === 0 ? (
-              <p style={{ color: "#64748b", textAlign: "center", padding: 20 }}>
-                Không tìm thấy chương trình phù hợp.
-              </p>
+            {programs.length === 0 ? (
+              <div className="student-empty">
+                <div className="empty-icon">📋</div>
+                <h3>Chưa có chương trình tham gia</h3>
+                <p>
+                  Các chương trình bạn tham gia sẽ được hiển thị tại đây.
+                </p>
+              </div>
+            ) : filteredPrograms.length === 0 ? (
+              <div className="student-empty">
+                <div className="empty-icon">🔎</div>
+                <h3>Không tìm thấy chương trình</h3>
+                <p>Thử tìm kiếm bằng một tên chương trình khác nhé.</p>
+              </div>
             ) : (
-              <div style={{ display: "grid", gap: 16 }}>
+              <div className="student-program-grid">
                 {filteredPrograms.map((item) => (
-                  <article key={item.id} style={programStyle}>
-                    <h3 style={{ color: "#174783", marginTop: 0 }}>
+                  <article className="student-program-card" key={item.id}>
+                    <div className="program-card-top">
+                      <span className="program-label">
+                        CHƯƠNG TRÌNH ĐÃ THAM GIA
+                      </span>
+                      <span className="program-card-icon">📄</span>
+                    </div>
+
+                    <h3>
                       {item.program?.ten_chuong_trinh || "Chương trình"}
                     </h3>
 
-                    {item.program?.mo_ta && <p>{item.program.mo_ta}</p>}
+                    {item.program?.mo_ta && (
+                      <p className="program-description">
+                        {item.program.mo_ta}
+                      </p>
+                    )}
 
-                    <p>
-                      <strong>Ngày tham gia:</strong>{" "}
-                      {formatDate(item.ngay_tham_gia)}
-                    </p>
+                    <div className="program-details">
+                      <p>
+                        <span>📅 Ngày tham gia</span>
+                        <strong>{formatDate(item.ngay_tham_gia)}</strong>
+                      </p>
 
-                    <p>
-                      <strong>Đơn vị tổ chức:</strong>{" "}
-                      {item.program?.don_vi_to_chuc || "Chưa cập nhật"}
-                    </p>
+                      <p>
+                        <span>🏢 Đơn vị tổ chức</span>
+                        <strong>
+                          {item.program?.don_vi_to_chuc || "Chưa cập nhật"}
+                        </strong>
+                      </p>
+                    </div>
 
-                    <div style={certificateBoxStyle}>
-                      <strong style={{ color: "#174783" }}>
+                    <div className="program-certificate">
+                      <span className="certificate-title">
                         Trạng thái giấy chứng nhận
-                      </strong>
+                      </span>
 
-                      <div style={{ marginTop: 10 }}>
+                      <div className="certificate-status">
                         <CertificateStatus status={item.trang_thai_gcn} />
                       </div>
 
                       {item.certificate?.so_chung_nhan && (
-                        <p style={{ marginBottom: 8 }}>
+                        <p>
                           <strong>Số giấy chứng nhận:</strong>{" "}
                           {item.certificate.so_chung_nhan}
                         </p>
                       )}
 
                       {item.certificate?.ngay_phat_hanh && (
-                        <p style={{ marginBottom: 8 }}>
+                        <p>
                           <strong>Ngày phát hành:</strong>{" "}
                           {formatDate(item.certificate.ngay_phat_hanh)}
                         </p>
@@ -562,11 +500,7 @@ export default function StudentPage() {
                           <button
                             onClick={() => handleViewCertificate(item.id)}
                             disabled={viewingId !== ""}
-                            style={{
-                              ...viewButtonStyle,
-                              opacity: viewingId === item.id ? 0.7 : 1,
-                              cursor: viewingId ? "wait" : "pointer",
-                            }}
+                            className="view-certificate-btn"
                           >
                             {viewingId === item.id
                               ? "Đang mở giấy chứng nhận..."
@@ -578,55 +512,62 @@ export default function StudentPage() {
                 ))}
               </div>
             )}
-          </>
-        )}
-      </section>
+          </section>
+        </section>
+      </div>
 
-      {/* MODAL CHỈNH SỬA THÔNG TIN */}
+      {/* MODAL THÔNG TIN SINH VIÊN */}
       {editOpen && (
-        <div style={overlayStyle}>
-          <div style={modalStyle}>
-            <h2 style={modalTitleStyle}>✏️ Chỉnh sửa thông tin</h2>
+        <div
+          className="student-modal-overlay"
+          onClick={() => !editLoading && setEditOpen(false)}
+        >
+          <div
+            className="student-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="student-modal-heading">
+              <div className="modal-icon">👤</div>
+              <div>
+                <h2>Thông tin sinh viên</h2>
+                <p>Cập nhật thông tin cá nhân của bạn</p>
+              </div>
+              <button
+                className="modal-close"
+                onClick={() => setEditOpen(false)}
+                disabled={editLoading}
+              >
+                ×
+              </button>
+            </div>
 
-            <label style={labelStyle}>Mã số sinh viên</label>
-            <input
-              value={student.mssv}
-              disabled
-              style={disabledInputStyle}
-            />
+            <label>Mã số sinh viên</label>
+            <input value={student.mssv} disabled />
 
-            <label style={labelStyle}>Email</label>
-            <input
-              value={student.email || ""}
-              disabled
-              style={disabledInputStyle}
-            />
+            <label>Email</label>
+            <input value={student.email || ""} disabled />
 
-            <label style={labelStyle}>Họ và tên</label>
+            <label>Họ và tên</label>
             <input
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="Nhập họ và tên"
-              style={inputStyle}
             />
 
-            <label style={labelStyle}>Lớp</label>
+            <label>Lớp</label>
             <input
               value={editClass}
               onChange={(e) => setEditClass(e.target.value)}
               placeholder="Nhập lớp"
-              style={inputStyle}
             />
 
-            {editMessage && (
-              <p style={messageErrorStyle}>{editMessage}</p>
-            )}
+            {editMessage && <p className="modal-error">{editMessage}</p>}
 
-            <div style={modalActionsStyle}>
+            <div className="student-modal-actions">
               <button
                 onClick={() => setEditOpen(false)}
                 disabled={editLoading}
-                style={cancelButtonStyle}
+                className="modal-cancel-btn"
               >
                 Hủy
               </button>
@@ -634,7 +575,7 @@ export default function StudentPage() {
               <button
                 onClick={handleUpdateProfile}
                 disabled={editLoading}
-                style={buttonStyle}
+                className="modal-save-btn"
               >
                 {editLoading ? "Đang lưu..." : "Lưu thay đổi"}
               </button>
@@ -645,47 +586,63 @@ export default function StudentPage() {
 
       {/* MODAL ĐỔI MẬT KHẨU */}
       {pwOpen && (
-        <div style={overlayStyle}>
-          <div style={modalStyle}>
-            <h2 style={modalTitleStyle}>🔐 Đổi mật khẩu</h2>
+        <div
+          className="student-modal-overlay"
+          onClick={() => !pwLoading && setPwOpen(false)}
+        >
+          <div
+            className="student-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="student-modal-heading">
+              <div className="modal-icon">🔐</div>
+              <div>
+                <h2>Đổi mật khẩu</h2>
+                <p>Bảo vệ tài khoản của bạn</p>
+              </div>
+              <button
+                className="modal-close"
+                onClick={() => setPwOpen(false)}
+                disabled={pwLoading}
+              >
+                ×
+              </button>
+            </div>
 
-            <label style={labelStyle}>Mật khẩu hiện tại</label>
+            <label>Mật khẩu hiện tại</label>
             <input
               type="password"
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
               placeholder="Nhập mật khẩu hiện tại"
-              style={inputStyle}
               autoComplete="current-password"
             />
 
-            <label style={labelStyle}>Mật khẩu mới</label>
+            <label>Mật khẩu mới</label>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Tối thiểu 8 ký tự"
-              style={inputStyle}
               autoComplete="new-password"
             />
 
-            <label style={labelStyle}>Xác nhận mật khẩu mới</label>
+            <label>Xác nhận mật khẩu mới</label>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Nhập lại mật khẩu mới"
-              style={inputStyle}
               autoComplete="new-password"
             />
 
-            {pwMessage && <p style={messageErrorStyle}>{pwMessage}</p>}
+            {pwMessage && <p className="modal-error">{pwMessage}</p>}
 
-            <div style={modalActionsStyle}>
+            <div className="student-modal-actions">
               <button
                 onClick={() => setPwOpen(false)}
                 disabled={pwLoading}
-                style={cancelButtonStyle}
+                className="modal-cancel-btn"
               >
                 Hủy
               </button>
@@ -693,7 +650,7 @@ export default function StudentPage() {
               <button
                 onClick={handleChangePassword}
                 disabled={pwLoading}
-                style={buttonStyle}
+                className="modal-save-btn"
               >
                 {pwLoading ? "Đang xử lý..." : "Đổi mật khẩu"}
               </button>
@@ -701,6 +658,951 @@ export default function StudentPage() {
           </div>
         </div>
       )}
+
+      {/* CSS */}
+      <style jsx>{`
+        :global(.student-page),
+        :global(.student-page *),
+        :global(.student-modal-overlay),
+        :global(.student-modal-overlay *) {
+          font-family: Arial, Helvetica, sans-serif !important;
+          font-style: normal !important;
+          letter-spacing: normal;
+          box-sizing: border-box;
+        }
+
+        :global(.student-page button),
+        :global(.student-page input),
+        :global(.student-modal-overlay button),
+        :global(.student-modal-overlay input) {
+          font-family: Arial, Helvetica, sans-serif !important;
+          font-style: normal !important;
+        }
+
+        .student-page {
+          min-height: 100vh;
+          background-color: #fffafa;
+          background-image:
+            linear-gradient(rgba(255,255,255,.76), rgba(255,255,255,.76)),
+            url("/trong-dong-bg.webp");
+          background-position: center top;
+          background-size: cover;
+          background-attachment: fixed;
+          color: #222;
+          overflow-x: hidden;
+        }
+
+        .student-header {
+          width: 100%;
+          min-height: 118px;
+          padding: 10px 22px;
+          display: grid;
+          grid-template-columns: 440px minmax(0, 1fr) 175px;
+          align-items: center;
+          gap: 15px;
+          background: rgba(255,255,255,.97);
+          border-bottom: 1px solid #d8a5a5;
+          position: relative;
+          z-index: 2;
+        }
+
+        .student-header-logos {
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          gap: 7px;
+          min-width: 0;
+        }
+
+        .student-header-logos img {
+          display: block;
+          width: auto;
+          height: 70px;
+          max-width: 48%;
+          object-fit: contain;
+        }
+
+        .student-header-logos img:nth-child(2) {
+          max-width: 58%;
+        }
+
+        .student-header-title {
+          text-align: center;
+          min-width: 0;
+        }
+
+        .student-header-title h1 {
+          color: #111;
+          font-size: clamp(21px, 2vw, 31px);
+          line-height: 1.2;
+          font-weight: 700;
+          margin: 0;
+          white-space: nowrap;
+        }
+
+        .student-header-title p {
+          color: #b72d36;
+          font-size: clamp(15px, 1.4vw, 21px);
+          line-height: 1.3;
+          font-weight: 700;
+          margin: 5px 0 0;
+        }
+
+        .student-logout-btn {
+          min-height: 45px;
+          padding: 10px 18px;
+          border: 1.5px solid #a51f27;
+          background: #fff8f8;
+          color: #a51f27;
+          border-radius: 15px;
+          font-size: 15px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: .2s ease;
+        }
+
+        .student-logout-btn:hover {
+          color: white;
+          background: #b72d36;
+        }
+
+        .student-container {
+          width: 100%;
+          max-width: 1450px;
+          margin: 0 auto;
+          padding: 32px 28px 50px;
+        }
+
+        .student-main-card {
+          width: 100%;
+          min-height: 0;
+          padding: 25px 35px 35px;
+          background: rgba(255,255,255,.94);
+          border-radius: 25px;
+          box-shadow: 0 8px 30px rgba(110,30,30,.08);
+        }
+
+        .student-welcome h2 {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin: 0;
+          color: #111;
+          font-size: 23px;
+          font-weight: 700;
+          line-height: 1.4;
+        }
+
+        .welcome-icon {
+          font-size: 29px;
+        }
+
+        .welcome-line {
+          width: 85%;
+          height: 2px;
+          margin: 17px auto 30px;
+          background: #222;
+        }
+
+        .student-info-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 18px;
+        }
+
+        .student-info-card {
+          min-height: 112px;
+          padding: 17px 20px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 13px;
+          background: #fff0f0;
+          border-radius: 17px;
+          box-shadow: 0 7px 17px rgba(0,0,0,.12);
+          min-width: 0;
+        }
+
+        .student-info-card span {
+          color: #333;
+          font-size: 17px;
+        }
+
+        .student-info-card strong {
+          color: #111;
+          font-size: 19px;
+          font-weight: 700;
+          overflow-wrap: anywhere;
+        }
+
+        .student-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 20px;
+          margin-top: 32px;
+        }
+
+        .student-action-btn {
+          min-width: 245px;
+          min-height: 61px;
+          padding: 12px 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 13px;
+          border: none;
+          border-radius: 16px;
+          background: #ffe2e3;
+          color: #bd3039;
+          font-size: 18px;
+          font-weight: 700;
+          cursor: pointer;
+          box-shadow: 0 6px 16px rgba(0,0,0,.12);
+          transition: .2s ease;
+        }
+
+        .student-action-btn:hover {
+          background: #fbd0d2;
+          transform: translateY(-2px);
+        }
+
+        .action-icon {
+          font-size: 23px;
+        }
+
+        .student-search {
+          width: 100%;
+          min-height: 59px;
+          margin-top: 43px;
+          padding: 0 17px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          border: 1.5px solid #333;
+          border-radius: 50px;
+          background: #ffedf2;
+        }
+
+        .student-search > span {
+          font-size: 25px;
+          flex-shrink: 0;
+        }
+
+        .student-search input {
+          width: 100%;
+          min-width: 0;
+          height: 52px;
+          border: none;
+          outline: none;
+          background: transparent;
+          color: #222;
+          font-size: 17px;
+        }
+
+        .student-search input::placeholder {
+          color: #777;
+        }
+
+        .student-search button {
+          flex-shrink: 0;
+          width: 34px;
+          height: 34px;
+          border: none;
+          border-radius: 50%;
+          background: #f5d4d8;
+          color: #a51f27;
+          font-size: 24px;
+          cursor: pointer;
+        }
+
+        .student-program-section {
+          margin-top: 32px;
+        }
+
+        .student-program-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 15px;
+          margin-bottom: 24px;
+        }
+
+        .student-program-heading h2 {
+          margin: 0;
+          color: #a51f27;
+          font-size: 21px;
+          font-weight: 700;
+        }
+
+        .student-program-heading p {
+          margin: 7px 0 0;
+          color: #777;
+          font-size: 14px;
+        }
+
+        .program-count {
+          flex-shrink: 0;
+          padding: 9px 15px;
+          border-radius: 30px;
+          background: #fff0f0;
+          color: #a51f27;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .student-program-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 18px;
+        }
+
+        .student-program-card {
+          min-width: 0;
+          padding: 19px;
+          border: 1px solid #f0d4d4;
+          border-radius: 19px;
+          background: #fffafa;
+          box-shadow: 0 4px 13px rgba(0,0,0,.06);
+          transition: .2s ease;
+        }
+
+        .student-program-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 8px 20px rgba(0,0,0,.1);
+        }
+
+        .program-card-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+
+        .program-label {
+          color: #b72d36;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: .5px;
+        }
+
+        .program-card-icon {
+          font-size: 25px;
+        }
+
+        .student-program-card h3 {
+          margin: 13px 0 10px;
+          color: #a51f27;
+          font-size: 18px;
+          line-height: 1.4;
+          font-weight: 700;
+          overflow-wrap: anywhere;
+        }
+
+        .program-description {
+          color: #666;
+          font-size: 14px;
+          line-height: 1.6;
+          white-space: pre-line;
+          overflow-wrap: anywhere;
+        }
+
+        .program-details {
+          margin-top: 17px;
+          padding-top: 12px;
+          border-top: 1px solid #f0dddd;
+        }
+
+        .program-details p {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+          margin: 9px 0;
+          font-size: 13px;
+        }
+
+        .program-details p span {
+          flex-shrink: 0;
+          color: #777;
+        }
+
+        .program-details p strong {
+          color: #333;
+          text-align: right;
+          overflow-wrap: anywhere;
+        }
+
+        .program-certificate {
+          margin-top: 17px;
+          padding: 16px;
+          border: 1px solid #f1dada;
+          border-radius: 13px;
+          background: white;
+        }
+
+        .certificate-title {
+          color: #a51f27;
+          font-size: 14px;
+          font-weight: 700;
+        }
+
+        .certificate-status {
+          margin: 12px 0;
+        }
+
+        .program-certificate p {
+          margin: 8px 0;
+          color: #555;
+          font-size: 13px;
+        }
+
+        .status-badge {
+          display: inline-block;
+          padding: 7px 12px;
+          border-radius: 30px;
+          font-size: 13px;
+          font-weight: 700;
+          font-family: Arial, Helvetica, sans-serif !important;
+        }
+
+        .status-issued {
+          background: #dcfce7;
+          color: #166534;
+        }
+
+        .status-pending {
+          background: #fef3c7;
+          color: #92400e;
+        }
+
+        .status-revoked {
+          background: #fee2e2;
+          color: #991b1b;
+        }
+
+        .view-certificate-btn {
+          width: 100%;
+          margin-top: 12px;
+          padding: 12px 15px;
+          border: none;
+          border-radius: 10px;
+          background: #b72d36;
+          color: white;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .view-certificate-btn:hover {
+          background: #941e27;
+        }
+
+        .view-certificate-btn:disabled {
+          opacity: .65;
+          cursor: wait;
+        }
+
+        .student-empty {
+          padding: 40px 20px;
+          text-align: center;
+          border: 1px dashed #e6bfc2;
+          border-radius: 18px;
+          background: #fffafa;
+        }
+
+        .empty-icon {
+          font-size: 40px;
+        }
+
+        .student-empty h3 {
+          margin: 12px 0 7px;
+          color: #a51f27;
+          font-size: 17px;
+        }
+
+        .student-empty p {
+          margin: 0;
+          color: #777;
+          font-size: 14px;
+        }
+
+        /* MODAL */
+
+        .student-modal-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 16px;
+          background: rgba(25,15,15,.55);
+          overflow-y: auto;
+        }
+
+        .student-modal {
+          width: 100%;
+          max-width: 480px;
+          max-height: 90vh;
+          overflow-y: auto;
+          padding: 26px;
+          border-radius: 20px;
+          background: white;
+          box-shadow: 0 20px 60px rgba(0,0,0,.25);
+        }
+
+        .student-modal-heading {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin-bottom: 23px;
+        }
+
+        .modal-icon {
+          width: 48px;
+          height: 48px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          border-radius: 14px;
+          background: #fff0f0;
+          font-size: 25px;
+        }
+
+        .student-modal-heading h2 {
+          margin: 0;
+          color: #a51f27;
+          font-size: 20px;
+        }
+
+        .student-modal-heading p {
+          margin: 5px 0 0;
+          color: #888;
+          font-size: 13px;
+        }
+
+        .modal-close {
+          width: 34px;
+          height: 34px;
+          margin-left: auto;
+          border: none;
+          border-radius: 50%;
+          background: #f5f5f5;
+          color: #555;
+          font-size: 23px;
+          cursor: pointer;
+        }
+
+        .student-modal label {
+          display: block;
+          margin: 15px 0 7px;
+          color: #444;
+          font-size: 14px;
+          font-weight: 700;
+        }
+
+        .student-modal input {
+          width: 100%;
+          height: 45px;
+          padding: 0 13px;
+          border: 1px solid #ddd;
+          border-radius: 9px;
+          outline: none;
+          background: white;
+          color: #222;
+          font-size: 14px;
+        }
+
+        .student-modal input:focus {
+          border-color: #bd3039;
+          box-shadow: 0 0 0 3px rgba(189,48,57,.1);
+        }
+
+        .student-modal input:disabled {
+          background: #f5f5f5;
+          color: #777;
+          cursor: not-allowed;
+        }
+
+        .modal-error {
+          margin: 13px 0 0;
+          color: #dc2626;
+          font-size: 13px;
+        }
+
+        .student-modal-actions {
+          display: flex;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 25px;
+        }
+
+        .modal-cancel-btn,
+        .modal-save-btn {
+          min-height: 43px;
+          padding: 10px 18px;
+          border-radius: 9px;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .modal-cancel-btn {
+          border: 1px solid #ddd;
+          background: white;
+          color: #555;
+        }
+
+        .modal-save-btn {
+          border: 1px solid #a51f27;
+          background: #b72d36;
+          color: white;
+        }
+
+        .modal-save-btn:disabled,
+        .modal-cancel-btn:disabled {
+          opacity: .6;
+          cursor: not-allowed;
+        }
+
+        /* LOADING VÀ LỖI */
+
+        .student-loading,
+        .student-error-page {
+          min-height: 100vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+          background: #fffafa;
+          color: #555;
+        }
+
+        .loading-spinner {
+          width: 38px;
+          height: 38px;
+          border: 4px solid #f3d5d7;
+          border-top-color: #b72d36;
+          border-radius: 50%;
+          animation: student-spin .8s linear infinite;
+        }
+
+        @keyframes student-spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+
+        .student-error-card {
+          width: 100%;
+          max-width: 450px;
+          padding: 30px;
+          border-radius: 18px;
+          background: white;
+          text-align: center;
+          box-shadow: 0 5px 25px rgba(0,0,0,.08);
+        }
+
+        .student-error-card h2 {
+          color: #a51f27;
+        }
+
+        .student-error-card p {
+          color: #dc2626;
+        }
+
+        /* TABLET */
+
+        @media (max-width: 1100px) {
+          .student-header {
+            grid-template-columns: 1fr auto;
+            min-height: 0;
+            padding: 12px 18px;
+          }
+
+          .student-header-logos {
+            grid-column: 1;
+            grid-row: 1;
+          }
+
+          .student-header-title {
+            grid-column: 1 / -1;
+            grid-row: 2;
+          }
+
+          .student-header-logos img {
+            height: 58px;
+          }
+
+          .student-header-title h1 {
+            white-space: normal;
+            font-size: 23px;
+          }
+
+          .student-header-title p {
+            font-size: 16px;
+          }
+
+          .student-header .student-logout-btn {
+            grid-column: 2;
+            grid-row: 1;
+          }
+
+          .student-container {
+            padding: 25px 20px 40px;
+          }
+
+          .student-main-card {
+            padding: 23px;
+          }
+
+          .student-info-grid {
+            gap: 15px;
+          }
+
+          .student-info-card {
+            padding: 17px;
+            min-height: 100px;
+          }
+        }
+
+        /* ĐIỆN THOẠI */
+
+        @media (max-width: 650px) {
+          .student-page {
+            background-attachment: scroll;
+          }
+
+          .student-header {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 12px;
+          }
+
+          .student-header-logos {
+            width: 100%;
+            justify-content: center;
+            gap: 8px;
+          }
+
+          .student-header-logos img {
+            height: 48px;
+            max-width: 28%;
+          }
+
+          .student-header-logos img:nth-child(2) {
+            max-width: 40%;
+          }
+
+          .student-header-title {
+            width: 100%;
+            order: 2;
+          }
+
+          .student-header-title h1 {
+            font-size: 18px;
+            white-space: normal;
+          }
+
+          .student-header-title p {
+            font-size: 12px;
+          }
+
+          .student-header .student-logout-btn {
+            order: 3;
+            min-height: 37px;
+            padding: 9px 20px;
+            border-radius: 12px;
+            font-size: 12px;
+          }
+
+          .student-container {
+            padding: 15px 11px 30px;
+          }
+
+          .student-main-card {
+            padding: 18px 13px 23px;
+            border-radius: 17px;
+          }
+
+          .student-welcome h2 {
+            align-items: flex-start;
+            gap: 7px;
+            font-size: 17px;
+          }
+
+          .welcome-icon {
+            font-size: 25px;
+          }
+
+          .welcome-line {
+            width: 90%;
+            margin: 17px auto 23px;
+          }
+
+          .student-info-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+
+          .student-info-card {
+            min-height: 78px;
+            padding: 12px 15px;
+            gap: 7px;
+            border-radius: 15px;
+          }
+
+          .student-info-card span {
+            font-size: 13px;
+          }
+
+          .student-info-card strong {
+            font-size: 16px;
+          }
+
+          .student-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 22px;
+          }
+
+          .student-action-btn {
+            width: 100%;
+            min-width: 0;
+            min-height: 49px;
+            padding: 11px 15px;
+            border-radius: 14px;
+            font-size: 15px;
+          }
+
+          .action-icon {
+            font-size: 21px;
+          }
+
+          .student-search {
+            min-height: 49px;
+            margin-top: 25px;
+            padding: 0 13px;
+            gap: 9px;
+            border-radius: 30px;
+          }
+
+          .student-search > span {
+            font-size: 23px;
+          }
+
+          .student-search input {
+            height: 45px;
+            font-size: 13px;
+          }
+
+          .student-program-section {
+            margin-top: 30px;
+          }
+
+          .student-program-heading {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 17px;
+          }
+
+          .student-program-heading h2 {
+            font-size: 18px;
+          }
+
+          .student-program-heading p {
+            font-size: 13px;
+            line-height: 1.5;
+          }
+
+          .program-count {
+            padding: 7px 12px;
+            font-size: 12px;
+          }
+
+          .student-program-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+          }
+
+          .student-program-card {
+            padding: 17px;
+            border-radius: 15px;
+          }
+
+          .student-program-card h3 {
+            font-size: 16px;
+          }
+
+          .program-details p {
+            font-size: 12px;
+          }
+
+          .program-certificate {
+            padding: 13px;
+          }
+
+          .student-empty {
+            padding: 32px 15px;
+          }
+
+          .student-modal {
+            padding: 20px 17px;
+            border-radius: 16px;
+          }
+
+          .student-modal-heading h2 {
+            font-size: 18px;
+          }
+
+          .student-modal-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+          }
+
+          .modal-cancel-btn,
+          .modal-save-btn {
+            padding: 10px 8px;
+          }
+        }
+
+        @media (max-width: 360px) {
+          .student-header-logos img {
+            height: 44px;
+          }
+
+          .student-header-title h1 {
+            font-size: 16px;
+          }
+
+          .student-header-title p {
+            font-size: 11px;
+          }
+
+          .student-main-card {
+            padding: 17px 12px 22px;
+          }
+
+          .student-info-card strong {
+            font-size: 15px;
+          }
+
+          .student-action-btn {
+            font-size: 14px;
+          }
+
+          .student-search input {
+            font-size: 12px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
@@ -714,15 +1616,20 @@ function isIssued(status: string) {
 function CertificateStatus({ status }: { status: string }) {
   const normalized = (status || "").toLowerCase().trim();
 
+  let className = "status-badge status-pending";
+  let label = "Đang chờ phát hành";
+
   if (isIssued(normalized)) {
-    return <span style={issuedStyle}>✓ Đã phát hành</span>;
+    className = "status-badge status-issued";
+    label = "✓ Đã phát hành";
+  } else if (
+    ["da_thu_hoi", "đã thu hồi", "thu_hoi"].includes(normalized)
+  ) {
+    className = "status-badge status-revoked";
+    label = "Đã thu hồi";
   }
 
-  if (["da_thu_hoi", "đã thu hồi", "thu_hoi"].includes(normalized)) {
-    return <span style={revokedStyle}>Đã thu hồi</span>;
-  }
-
-  return <span style={pendingStyle}>Đang chờ phát hành</span>;
+  return <span className={className}>{label}</span>;
 }
 
 function formatDate(value: string | null) {
@@ -732,233 +1639,3 @@ function formatDate(value: string | null) {
     value + (value.length === 10 ? "T00:00:00" : "")
   ).toLocaleDateString("vi-VN");
 }
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={infoItemStyle}>
-      <span style={{ color: "#64748b", fontSize: 14 }}>{label}</span>
-      <strong style={{ color: "#1e293b", marginTop: 6 }}>{value}</strong>
-    </div>
-  );
-}
-
-const mainStyle: React.CSSProperties = {
-  minHeight: "100vh",
-  background: "#f3f6fb",
-  padding: 24,
-  color: "#1e293b",
-};
-
-const headerStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: 16,
-  background: "white",
-  padding: 24,
-  borderRadius: 14,
-  maxWidth: 1000,
-  margin: "0 auto",
-};
-
-const cardStyle: React.CSSProperties = {
-  maxWidth: 1000,
-  margin: "24px auto",
-  padding: 28,
-  background: "white",
-  borderRadius: 14,
-  boxShadow: "0 5px 20px #00000008",
-};
-
-const infoStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: 16,
-  marginTop: 28,
-};
-
-const infoItemStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  padding: 18,
-  background: "#f8fafc",
-  borderRadius: 10,
-  border: "1px solid #e2e8f0",
-};
-
-const programStyle: React.CSSProperties = {
-  padding: 20,
-  background: "#f8fafc",
-  borderRadius: 10,
-  border: "1px solid #e2e8f0",
-};
-
-const certificateBoxStyle: React.CSSProperties = {
-  marginTop: 18,
-  padding: 16,
-  background: "white",
-  borderRadius: 10,
-  border: "1px solid #e2e8f0",
-};
-
-const issuedStyle: React.CSSProperties = {
-  display: "inline-block",
-  padding: "7px 12px",
-  borderRadius: 20,
-  background: "#dcfce7",
-  color: "#166534",
-  fontWeight: 600,
-  fontSize: 14,
-};
-
-const pendingStyle: React.CSSProperties = {
-  display: "inline-block",
-  padding: "7px 12px",
-  borderRadius: 20,
-  background: "#fef3c7",
-  color: "#92400e",
-  fontWeight: 600,
-  fontSize: 14,
-};
-
-const revokedStyle: React.CSSProperties = {
-  display: "inline-block",
-  padding: "7px 12px",
-  borderRadius: 20,
-  background: "#fee2e2",
-  color: "#991b1b",
-  fontWeight: 600,
-  fontSize: 14,
-};
-
-const viewButtonStyle: React.CSSProperties = {
-  display: "inline-block",
-  marginTop: 8,
-  padding: "10px 16px",
-  background: "#174783",
-  color: "white",
-  border: "none",
-  textDecoration: "none",
-  borderRadius: 8,
-  fontWeight: 600,
-};
-
-const buttonStyle: React.CSSProperties = {
-  background: "#174783",
-  color: "white",
-  border: "none",
-  padding: "11px 18px",
-  borderRadius: 8,
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const actionGroupStyle: React.CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: 12,
-  marginTop: 24,
-};
-
-const editButtonStyle: React.CSSProperties = {
-  background: "#eff6ff",
-  color: "#174783",
-  border: "1px solid #bfdbfe",
-  padding: "11px 18px",
-  borderRadius: 8,
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const passwordButtonStyle: React.CSSProperties = {
-  background: "#f1f5f9",
-  color: "#334155",
-  border: "1px solid #cbd5e1",
-  padding: "11px 18px",
-  borderRadius: 8,
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const overlayStyle: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(15, 23, 42, 0.55)",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  padding: 16,
-  zIndex: 1000,
-  overflowY: "auto",
-};
-
-const modalStyle: React.CSSProperties = {
-  width: "100%",
-  maxWidth: 460,
-  background: "white",
-  borderRadius: 16,
-  padding: 24,
-  boxShadow: "0 20px 60px #00000030",
-  maxHeight: "90vh",
-  overflowY: "auto",
-};
-
-const modalTitleStyle: React.CSSProperties = {
-  color: "#174783",
-  marginTop: 0,
-  marginBottom: 22,
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontWeight: 600,
-  fontSize: 14,
-  marginBottom: 8,
-  marginTop: 16,
-  color: "#334155",
-};
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "12px 14px",
-  borderRadius: 8,
-  border: "1px solid #cbd5e1",
-  outline: "none",
-  fontSize: 15,
-  background: "white",
-  color: "#1e293b",
-};
-
-const disabledInputStyle: React.CSSProperties = {
-  ...inputStyle,
-  background: "#f1f5f9",
-  color: "#64748b",
-  cursor: "not-allowed",
-};
-
-const modalActionsStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 10,
-  marginTop: 24,
-  flexWrap: "wrap",
-};
-
-const cancelButtonStyle: React.CSSProperties = {
-  background: "#f1f5f9",
-  color: "#334155",
-  border: "1px solid #cbd5e1",
-  padding: "11px 18px",
-  borderRadius: 8,
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const messageErrorStyle: React.CSSProperties = {
-  color: "#dc2626",
-  fontSize: 14,
-  marginTop: 14,
-  marginBottom: 0,
-};
