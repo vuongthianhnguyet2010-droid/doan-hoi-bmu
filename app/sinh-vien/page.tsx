@@ -334,7 +334,7 @@ export default function StudentPage() {
         </div>
 
         <div className="student-header-title">
-          <h1>HỆ THỐNG QUẢN LÝ HOẠT ĐỘNG BMU</h1>
+          <h1>HỆ THỐNG QUẢN LÝ HOẠT ĐỘNG</h1>
           <p>TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT</p>
         </div>
 

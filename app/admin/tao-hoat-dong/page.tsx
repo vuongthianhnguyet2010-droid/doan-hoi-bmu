@@ -438,24 +438,36 @@ if (programId) {
     zIndex: 2,
   }}
 />
+{/* CON DẤU VÀ CHỮ KÝ */}
+<img
+  src={
+    isDoan
+      ? "/ky-dau-doan.png"
+      : "/ky-dau-hoi.png"
+  }
+  alt="Con dấu và chữ ký"
+  style={{
+    position: "absolute",
+    left: "55.75%",
+    top: "65%",
+    width: "35%",
+    height: "auto",
+    objectFit: "contain",
+    zIndex: 1,
+    pointerEvents: "none",
+  }}
+/>
                 {/* NỘI DUNG ĐOÀN */}
                 {isDoan ? (
                   <>
                     <PreviewText
-                      text="ĐOÀN THANH NIÊN CỘNG SẢN HỒ CHÍ MINH"
+                      text="ĐOÀN TNCS HỒ CHÍ MINH TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT"
                       top={190}
                       size={43}
                       bold
                       color="#6b2e21"
                     />
 
-                    <PreviewText
-                      text="TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT"
-                      top={250}
-                      size={43}
-                      bold
-                      color="#6b2e21"
-                    />
 
                     <PreviewText
                       text="CHỨNG NHẬN"
@@ -534,7 +546,7 @@ if (programId) {
 
                     <PreviewText
                       text="Trịnh Thị Xuân Giang"
-                      top={1210}
+                      top={1270}
                       size={44}
                       bold
                       italic
@@ -609,7 +621,7 @@ if (programId) {
                     />
 
                     <PreviewText
-                      text="TM. BAN THƯ KÝ HỘI SINH VIÊN VIỆT NAM"
+                      text="TM. BAN THƯ KÝ"
                       top={970}
                       size={36}
                       bold
@@ -619,7 +631,7 @@ if (programId) {
                     />
 
                     <PreviewText
-                      text="TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT"
+                      text="HỘI SINH VIÊN TRƯỜNG"
                       top={1014}
                       size={36}
                       bold
@@ -640,7 +652,7 @@ if (programId) {
 
                     <PreviewText
                       text="Trịnh Thị Xuân Giang"
-                      top={1200}
+                      top={1270}
                       size={44}
                       bold
                       italic
@@ -657,7 +669,7 @@ if (programId) {
                       color="#6b2e21"
                       left={135}
                     />
-                  </>
+                                   </>
                 )}
               </div>
             </div>
@@ -717,6 +729,7 @@ function PreviewText({
     <div
       style={{
         position: "absolute",
+        zIndex: 2,
         top: `${(top / PAGE_HEIGHT) * 100}%`,
         ...positionStyle,
         fontFamily: "Times New Roman, serif",

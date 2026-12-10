@@ -389,6 +389,13 @@ export async function POST(
           : "mau-gcn-hoi-sinh-vien.png"
       )
     );
+    // ẢNH CHỮ KÝ VÀ CON DẤU THEO ĐƠN VỊ
+const kyDauBytes = fs.readFileSync(
+  path.join(
+    publicPath,
+    isDoan ? "ky-dau-doan.png" : "ky-dau-hoi.png"
+  )
+);
 
     const logoBMUBytes = fs.readFileSync(
       path.join(publicPath, "logo-bmu.png")
@@ -445,6 +452,8 @@ export async function POST(
     const background = await pdfDoc.embedPng(
       backgroundBytes
     );
+
+    const kyDau = await pdfDoc.embedPng(kyDauBytes);
 
     const logoBMU = await pdfDoc.embedPng(
       logoBMUBytes
@@ -874,7 +883,17 @@ if (soQuyetDinh) {
         135
       );
     }
+    // ==========================================
+    // CHÈN CHỮ KÝ VÀ CON DẤU
+    // ==========================================
 
+    page.drawImage(kyDau, {
+      x: 0,
+      y: 0,
+      width: PAGE_WIDTH,
+      height: PAGE_HEIGHT,
+    });
+    
     // ==========================================
     // XUẤT PDF
     // ==========================================
