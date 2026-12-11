@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, rgb } from "pdf-lib";
@@ -136,7 +135,7 @@ function drawCenteredInArea(
 }
 
 // ==========================================
-// VẼ LOGO GIỮ NGUYÊN TỶ LỆ
+// VẼ LOGO GIỮ ĐÚNG TỈ LỆ
 // ==========================================
 
 function drawImageContain(
@@ -147,30 +146,26 @@ function drawImageContain(
   boxWidth: number,
   boxHeight: number
 ) {
-  const imageWidth = image.width;
-  const imageHeight = image.height;
-
   const scale = Math.min(
-    boxWidth / imageWidth,
-    boxHeight / imageHeight
+    boxWidth / image.width,
+    boxHeight / image.height
   );
 
-  const width = imageWidth * scale;
-  const height = imageHeight * scale;
+  const drawWidth = image.width * scale;
+  const drawHeight = image.height * scale;
 
-  const x = boxX + (boxWidth - width) / 2;
+  const x = boxX + (boxWidth - drawWidth) / 2;
 
   const y =
     PAGE_HEIGHT -
     boxTop -
-    boxHeight +
-    (boxHeight - height) / 2;
+    (boxHeight + drawHeight) / 2;
 
   page.drawImage(image, {
     x,
     y,
-    width,
-    height,
+    width: drawWidth,
+    height: drawHeight,
   });
 }
 
@@ -309,12 +304,12 @@ export async function POST(
     }
 
     // ==========================================
-    // KIỂM TRA SỐ QUYẾT ĐỊNH
+    // SỐ QUYẾT ĐỊNH
     // ==========================================
 
     const soQuyetDinh = String(
-  program.so_quyet_dinh || ""
-).trim();
+      program.so_quyet_dinh || ""
+    ).trim();
 
     // ==========================================
     // KIỂM TRA GCN CŨ
@@ -389,24 +384,27 @@ export async function POST(
           : "mau-gcn-hoi-sinh-vien.png"
       )
     );
+
     // ẢNH CHỮ KÝ VÀ CON DẤU THEO ĐƠN VỊ
-const kyDauBytes = fs.readFileSync(
-  path.join(
-    publicPath,
-    isDoan ? "ky-dau-doan.png" : "ky-dau-hoi.png"
-  )
-);
 
-    const logoBMUBytes = fs.readFileSync(
-      path.join(publicPath, "logo-bmu.png")
+    const kyDauBytes = fs.readFileSync(
+      path.join(
+        publicPath,
+        isDoan ? "ky-dau-doan.png" : "ky-dau-hoi.png"
+      )
     );
 
-    const logoDoanBytes = fs.readFileSync(
-      path.join(publicPath, "logo-doan.png")
-    );
+    // ==========================================
+    // LOGO THEO TỪNG MẪU GCN
+    // ==========================================
 
-    const logoHoiBytes = fs.readFileSync(
-      path.join(publicPath, "logo-hoi-sinh-vien.png")
+    const logoBytes = fs.readFileSync(
+      path.join(
+        publicPath,
+        isDoan
+          ? "logo-doan-hoi-bmu.png"
+          : "logo-bmu-hoi-sinh-vien.png"
+      )
     );
 
     const timesRegularBytes = fs.readFileSync(
@@ -455,17 +453,7 @@ const kyDauBytes = fs.readFileSync(
 
     const kyDau = await pdfDoc.embedPng(kyDauBytes);
 
-    const logoBMU = await pdfDoc.embedPng(
-      logoBMUBytes
-    );
-
-    const logoDoan = await pdfDoc.embedPng(
-      logoDoanBytes
-    );
-
-    const logoHoi = await pdfDoc.embedPng(
-      logoHoiBytes
-    );
+    const logo = await pdfDoc.embedPng(logoBytes);
 
     const page = pdfDoc.addPage([
       PAGE_WIDTH,
@@ -484,6 +472,25 @@ const kyDauBytes = fs.readFileSync(
     });
 
     // ==========================================
+    // CON DẤU VÀ CHỮ KÝ
+    // GIỮ NGUYÊN THÔNG SỐ THEO BẢN GỐC
+    // ==========================================
+
+    const kyDauWidth = PAGE_WIDTH * 0.325;
+    const kyDauLeft = PAGE_WIDTH * 0.5800;
+    const kyDauTop = PAGE_HEIGHT * 0.6500;
+
+    const kyDauHeight =
+      kyDauWidth * (kyDau.height / kyDau.width);
+
+    page.drawImage(kyDau, {
+      x: kyDauLeft,
+      y: PAGE_HEIGHT - kyDauTop - kyDauHeight,
+      width: kyDauWidth,
+      height: kyDauHeight,
+    });
+
+    // ==========================================
     // NỘI DUNG THEO MẪU
     // ==========================================
 
@@ -492,61 +499,26 @@ const kyDauBytes = fs.readFileSync(
     if (isDoan) {
       // ==========================================
       // MẪU ĐOÀN THANH NIÊN
+      // LOGO CỤM 3: ĐOÀN - TRƯỜNG - HỘI
       // ==========================================
 
-      // 3 LOGO
-      const logoHeight = 110;
+      const logoWidth = 442;
+      const logoHeight = 94;
 
-      const logoDoanBoxWidth = 90;
-      const logoBMUBoxWidth = 230;
-      const logoHoiBoxWidth = 90;
-      const logoGap = 25;
-
-      const totalLogoWidth =
-        logoDoanBoxWidth +
-        logoBMUBoxWidth +
-        logoHoiBoxWidth +
-        logoGap * 2;
-
-      const startLogoX =
-        (PAGE_WIDTH - totalLogoWidth) / 2;
-
-      const logoTop = 65;
+      const logoX = (PAGE_WIDTH - logoWidth) / 2;
+      const logoTop = 85;
 
       drawImageContain(
         page,
-        logoDoan,
-        startLogoX,
+        logo,
+        logoX,
         logoTop,
-        logoDoanBoxWidth,
-        logoHeight
-      );
-
-      drawImageContain(
-        page,
-        logoBMU,
-        startLogoX +
-          logoDoanBoxWidth +
-          logoGap,
-        logoTop,
-        logoBMUBoxWidth,
-        logoHeight
-      );
-
-      drawImageContain(
-        page,
-        logoHoi,
-        startLogoX +
-          logoDoanBoxWidth +
-          logoGap +
-          logoBMUBoxWidth +
-          logoGap,
-        logoTop,
-        logoHoiBoxWidth,
+        logoWidth,
         logoHeight
       );
 
       // TÊN TỔ CHỨC
+
       drawCenteredFit(
         page,
         "ĐOÀN THANH NIÊN CỘNG SẢN HỒ CHÍ MINH",
@@ -570,6 +542,7 @@ const kyDauBytes = fs.readFileSync(
       );
 
       // TIÊU ĐỀ
+
       drawCenteredFit(
         page,
         "CHỨNG NHẬN",
@@ -582,6 +555,7 @@ const kyDauBytes = fs.readFileSync(
       );
 
       // HỌ TÊN
+
       drawCenteredFit(
         page,
         `Sinh viên: ${student.ho_ten || ""}`,
@@ -594,6 +568,7 @@ const kyDauBytes = fs.readFileSync(
       );
 
       // CHI ĐOÀN
+
       const tenChiDoan = `Chi đoàn: ${student.lop || ""}`;
 
       drawCenteredFit(
@@ -608,8 +583,9 @@ const kyDauBytes = fs.readFileSync(
       );
 
       // NỘI DUNG HOẠT ĐỘNG
+
       let activityText =
-        `Là tình nguyện viên chương trình ${program.ten_chuong_trinh || ""}`;
+        ` ${program.ten_chuong_trinh || ""}`;
 
       if (program.ngay_bat_dau) {
         activityText +=
@@ -637,6 +613,7 @@ const kyDauBytes = fs.readFileSync(
       });
 
       // NGÀY CẤP
+
       const dateText =
         `Đắk Lắk, ngày ${formatDate(today)}`;
 
@@ -653,6 +630,7 @@ const kyDauBytes = fs.readFileSync(
       );
 
       // CHỨC DANH
+
       const signLines = [
         "TM. BAN CHẤP HÀNH",
         "BÍ THƯ",
@@ -676,75 +654,56 @@ const kyDauBytes = fs.readFileSync(
       });
 
       // TÊN NGƯỜI KÝ
+
       drawCenteredInArea(
         page,
         "Trịnh Thị Xuân Giang",
         timesBoldItalic,
         44,
         30,
-        1210,
+        1248,
         1050,
         850,
         BROWN
       );
 
       // SỐ QUYẾT ĐỊNH
-if (soQuyetDinh) {
-  drawTextTop(
-    page,
-    `Số: ${soQuyetDinh}`,
-    timesBold,
-    36,
-    1280,
-    BROWN,
-    135
-  );
-}
+
+      if (soQuyetDinh) {
+        drawTextTop(
+          page,
+          `Số: ${soQuyetDinh}`,
+          timesBold,
+          36,
+          1280,
+          BROWN,
+          135
+        );
+      }
     } else {
       // ==========================================
       // MẪU HỘI SINH VIÊN
-      // GIỮ NGUYÊN
+      // LOGO CỤM 2: TRƯỜNG - HỘI
       // ==========================================
 
-      // 2 LOGO
-      const logoHeight = 110;
+      const logoWidth = 430;
+      const logoHeight = 95;
 
-      const logoBMUBoxWidth = 230;
-      const logoHoiBoxWidth = 90;
+      const logoTop = 85;
 
-      const logoGap = 35;
-
-      const totalLogoWidth =
-        logoBMUBoxWidth +
-        logoGap +
-        logoHoiBoxWidth;
-
-      const startLogoX =
-        (PAGE_WIDTH - totalLogoWidth) / 2;
-
-      const logoTop = 65;
+      const logoX = (PAGE_WIDTH - logoWidth) / 2;
 
       drawImageContain(
         page,
-        logoBMU,
-        startLogoX,
+        logo,
+        logoX,
         logoTop,
-        logoBMUBoxWidth,
-        logoHeight
-      );
-
-      drawImageContain(
-        page,
-        logoHoi,
-        startLogoX +
-          logoBMUBoxWidth +
-          logoGap,
-        logoTop,
-        logoHoiBoxWidth,
+        logoWidth,
         logoHeight
       );
 
       // TÊN TỔ CHỨC
+
       drawCenteredFit(
         page,
         "HỘI SINH VIÊN VIỆT NAM TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT",
@@ -757,6 +716,7 @@ if (soQuyetDinh) {
       );
 
       // TIÊU ĐỀ
+
       drawCenteredFit(
         page,
         "CHỨNG NHẬN",
@@ -769,6 +729,7 @@ if (soQuyetDinh) {
       );
 
       // HỌ TÊN
+
       drawCenteredFit(
         page,
         `Sinh viên: ${student.ho_ten || ""}`,
@@ -781,6 +742,7 @@ if (soQuyetDinh) {
       );
 
       // CHI HỘI
+
       drawCenteredFit(
         page,
         `Chi hội: ${student.lop || ""}`,
@@ -793,6 +755,7 @@ if (soQuyetDinh) {
       );
 
       // NỘI DUNG
+
       const content =
         `Đã tham gia hoạt động "${program.ten_chuong_trinh}"`;
 
@@ -817,6 +780,7 @@ if (soQuyetDinh) {
       });
 
       // NGÀY CẤP
+
       const dateText =
         `Đắk Lắk, ngày ${formatDate(today)}`;
 
@@ -836,6 +800,7 @@ if (soQuyetDinh) {
       );
 
       // CHỨC DANH
+
       const signLines = [
         "TM. BAN THƯ KÝ HỘI SINH VIÊN VIỆT NAM",
         "TRƯỜNG ĐẠI HỌC Y DƯỢC BUÔN MA THUỘT",
@@ -860,19 +825,21 @@ if (soQuyetDinh) {
       });
 
       // TÊN NGƯỜI KÝ
+
       drawCenteredInArea(
         page,
         "Trịnh Thị Xuân Giang",
         timesBoldItalic,
         44,
-        30,
-        signTop + 230,
+        20,
+        signTop + 260,
         SIGN_AREA_X,
         SIGN_AREA_WIDTH,
         BROWN
       );
 
       // SỐ QUYẾT ĐỊNH
+
       drawTextTop(
         page,
         `Số: ${soQuyetDinh}`,
@@ -883,17 +850,7 @@ if (soQuyetDinh) {
         135
       );
     }
-    // ==========================================
-    // CHÈN CHỮ KÝ VÀ CON DẤU
-    // ==========================================
 
-    page.drawImage(kyDau, {
-      x: 0,
-      y: 0,
-      width: PAGE_WIDTH,
-      height: PAGE_HEIGHT,
-    });
-    
     // ==========================================
     // XUẤT PDF
     // ==========================================

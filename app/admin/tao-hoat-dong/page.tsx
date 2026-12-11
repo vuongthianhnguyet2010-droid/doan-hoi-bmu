@@ -449,7 +449,7 @@ if (programId) {
   style={{
     position: "absolute",
     left: "55.75%",
-    top: "65%",
+    top: "65.00%",
     width: "35%",
     height: "auto",
     objectFit: "contain",
