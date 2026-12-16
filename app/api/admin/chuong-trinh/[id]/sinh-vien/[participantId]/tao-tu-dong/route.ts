@@ -208,9 +208,11 @@ function wrapText(
 // ==========================================
 
 function formatDate(date: Date) {
-  return `${date.getDate()} tháng ${
-    date.getMonth() + 1
-  } năm ${date.getFullYear()}`;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+
+  return `${day} tháng ${month} năm ${year}`;
 }
 
 // ==========================================
@@ -234,8 +236,50 @@ export async function POST(
     }
 
     const { id: programId, participantId } =
-      await context.params;
+  await context.params;
 
+const body = await request.json().catch(() => ({}));
+
+const requestedDate =
+  typeof body.ngay_phat_hanh === "string"
+    ? body.ngay_phat_hanh
+    : "";
+
+let issueDate = getTodayLocalDate();
+
+if (requestedDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
+    return NextResponse.json(
+      { message: "Ngày cấp không hợp lệ." },
+      { status: 400 }
+    );
+  }
+
+  const [year, month, day] = requestedDate.split("-").map(Number);
+  const checkDate = new Date(year, month - 1, day, 12);
+
+  if (
+    checkDate.getFullYear() !== year ||
+    checkDate.getMonth() !== month - 1 ||
+    checkDate.getDate() !== day
+  ) {
+    return NextResponse.json(
+      { message: "Ngày cấp không hợp lệ." },
+      { status: 400 }
+    );
+  }
+
+  issueDate = requestedDate;
+}
+function getTodayLocalDate() {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
     // ==========================================
     // LẤY THÔNG TIN SINH VIÊN
     // ==========================================
@@ -494,7 +538,16 @@ export async function POST(
     // NỘI DUNG THEO MẪU
     // ==========================================
 
-    const today = new Date();
+    const [issueYear, issueMonth, issueDay] = issueDate
+  .split("-")
+  .map(Number);
+
+const issueDateObject = new Date(
+  issueYear,
+  issueMonth - 1,
+  issueDay,
+  12
+);
 
     if (isDoan) {
       // ==========================================
@@ -615,7 +668,7 @@ export async function POST(
       // NGÀY CẤP
 
       const dateText =
-        `Đắk Lắk, ngày ${formatDate(today)}`;
+        `Đắk Lắk, ngày ${formatDate(issueDateObject)}`;
 
       drawCenteredInArea(
         page,
@@ -782,7 +835,7 @@ export async function POST(
       // NGÀY CẤP
 
       const dateText =
-        `Đắk Lắk, ngày ${formatDate(today)}`;
+        `Đắk Lắk, ngày ${formatDate(issueDateObject)}`;
 
       const SIGN_AREA_X = 1050;
       const SIGN_AREA_WIDTH = 850;
@@ -888,7 +941,7 @@ export async function POST(
       so_chung_nhan: soChungNhan,
       file_url: uploadedPath,
       trang_thai: "da_phat_hanh",
-      ngay_phat_hanh: today.toISOString().slice(0, 10),
+      ngay_phat_hanh: issueDate,
     };
 
     let saveError;

@@ -15,6 +15,13 @@ const adminClient = createClient(supabaseUrl, secretKey, {
   },
 });
 
+type ExcelStudent = {
+  mssv: string;
+  ho_ten: string;
+  lop: string | null;
+  row_number: number;
+};
+
 async function checkAdmin(request: NextRequest) {
   const authorization = request.headers.get("authorization");
 
@@ -71,33 +78,33 @@ export async function GET(
 
     const participants = data || [];
 
-    // Nếu chương trình chưa có sinh viên thì trả danh sách rỗng
     if (participants.length === 0) {
       return NextResponse.json({ participants: [] });
     }
 
-    // Lấy danh sách ID lượt tham gia
     const participantIds = participants.map((item) => item.id);
 
-    // Lấy thông tin giấy chứng nhận tương ứng
-    const { data: certificates, error: certificateError } = await adminClient
-      .from("giaychungnhan")
-      .select(`
-        id,
-        participant_id,
-        so_chung_nhan,
-        file_url,
-        trang_thai,
-        ngay_phat_hanh,
-        created_at
-      `)
-      .in("participant_id", participantIds)
-      .order("created_at", { ascending: false });
+    const { data: certificates, error: certificateError } =
+      await adminClient
+        .from("giaychungnhan")
+        .select(`
+          id,
+          participant_id,
+          so_chung_nhan,
+          file_url,
+          trang_thai,
+          ngay_phat_hanh,
+          created_at
+        `)
+        .in("participant_id", participantIds)
+        .order("created_at", { ascending: false });
 
     if (certificateError) throw certificateError;
 
-    // Ghép giấy chứng nhận vào từng sinh viên
-    const certificateMap = new Map<string, (typeof certificates)[number]>();
+    const certificateMap = new Map<
+      string,
+      (typeof certificates)[number]
+    >();
 
     (certificates || []).forEach((certificate) => {
       if (
@@ -159,82 +166,180 @@ export async function POST(
     let notFound: string[] = [];
     let created = 0;
 
-    // Trường hợp import Excel: nhận MSSV, họ tên, lớp
+    // Các báo cáo riêng dành cho nhập Excel
+    const invalidRows: {
+      row_number: number;
+      mssv: string;
+      ho_ten: string;
+      reason: string;
+    }[] = [];
+
+    const duplicateRows: {
+      row_number: number;
+      mssv: string;
+      ho_ten: string;
+    }[] = [];
+
+    const notFoundRows: {
+      row_number: number;
+      mssv: string;
+      ho_ten: string;
+    }[] = [];
+
+    const alreadyInProgram: {
+      row_number: number;
+      mssv: string;
+      ho_ten: string;
+    }[] = [];
+
+    let totalRows = 0;
+
+    let uniqueStudents: ExcelStudent[] = [];
+
+    // ==========================================
+    // TRƯỜNG HỢP NHẬP DANH SÁCH TỪ EXCEL
+    // ==========================================
     if (Array.isArray(body.students)) {
-      const students = body.students
-        .filter(
-          (item: any) =>
-            item &&
-            typeof item.mssv === "string" &&
-            typeof item.ho_ten === "string"
-        )
-        .map((item: any) => ({
-          mssv: item.mssv.trim(),
-          ho_ten: item.ho_ten.trim(),
-          lop: typeof item.lop === "string" ? item.lop.trim() : null,
-        }))
-        .filter(
-          (item: any) => item.mssv !== "" && item.ho_ten !== ""
+      const rawStudents = body.students;
+      totalRows = rawStudents.length;
+
+      const seenMssvs = new Set<string>();
+
+      rawStudents.forEach((item: any, index: number) => {
+        const rowNumber =
+          Number.isInteger(Number(item?.row_number)) &&
+          Number(item.row_number) > 0
+            ? Number(item.row_number)
+            : index + 2;
+
+        const mssv =
+          typeof item?.mssv === "string"
+            ? item.mssv.trim()
+            : "";
+
+        const hoTen =
+          typeof item?.ho_ten === "string"
+            ? item.ho_ten.trim()
+            : "";
+
+        const lop =
+          typeof item?.lop === "string"
+            ? item.lop.trim()
+            : "";
+
+        // Kiểm tra thông tin bắt buộc
+        if (!mssv || !hoTen) {
+          invalidRows.push({
+            row_number: rowNumber,
+            mssv,
+            ho_ten: hoTen,
+            reason:
+              !mssv && !hoTen
+                ? "Thiếu MSSV và họ tên"
+                : !mssv
+                  ? "Thiếu MSSV"
+                  : "Thiếu họ tên",
+          });
+
+          return;
+        }
+
+        // Kiểm tra MSSV trùng trong file
+        if (seenMssvs.has(mssv)) {
+          duplicateRows.push({
+            row_number: rowNumber,
+            mssv,
+            ho_ten: hoTen,
+          });
+
+          return;
+        }
+
+        seenMssvs.add(mssv);
+
+        uniqueStudents.push({
+          mssv,
+          ho_ten: hoTen,
+          lop: lop || null,
+          row_number: rowNumber,
+        });
+      });
+
+      const mssvs = uniqueStudents.map((item) => item.mssv);
+
+      if (mssvs.length > 0) {
+        // Tìm sinh viên đã tồn tại trong hệ thống
+        const { data: existingStudents, error: findError } =
+          await adminClient
+            .from("students")
+            .select("id, mssv")
+            .in("mssv", mssvs);
+
+        if (findError) throw findError;
+
+        const existingMssvs = new Set(
+          (existingStudents || []).map((item) => item.mssv)
         );
 
-      const uniqueStudents = Array.from(
-        new Map(students.map((item: any) => [item.mssv, item])).values()
-      );
+        // Chỉ tạo sinh viên chưa tồn tại
+        const newStudents = uniqueStudents
+          .filter((item) => !existingMssvs.has(item.mssv))
+          .map((item) => ({
+            mssv: item.mssv,
+            ho_ten: item.ho_ten,
+            lop: item.lop,
+          }));
 
-      if (uniqueStudents.length === 0) {
-        return NextResponse.json(
-          { message: "Danh sách Excel không có dữ liệu hợp lệ." },
-          { status: 400 }
+        if (newStudents.length > 0) {
+          const { error: insertStudentError } = await adminClient
+            .from("students")
+            .insert(newStudents);
+
+          if (insertStudentError) throw insertStudentError;
+
+          created = newStudents.length;
+        }
+
+        // Lấy lại thông tin và ID sinh viên
+        const { data: allStudents, error: allStudentsError } =
+          await adminClient
+            .from("students")
+            .select("id, mssv")
+            .in("mssv", mssvs);
+
+        if (allStudentsError) throw allStudentsError;
+
+        const studentMap = new Map<string, string>(
+          (allStudents || []).map((item) => [
+            item.mssv,
+            item.id,
+          ])
         );
+
+        const foundMssvs = new Set(studentMap.keys());
+
+        // Thống kê MSSV không tìm thấy
+        notFound = mssvs.filter(
+          (mssv: string) => !foundMssvs.has(mssv)
+        );
+
+        uniqueStudents.forEach((item) => {
+          if (!foundMssvs.has(item.mssv)) {
+            notFoundRows.push({
+              row_number: item.row_number,
+              mssv: item.mssv,
+              ho_ten: item.ho_ten,
+            });
+          }
+        });
+
+        studentIds = Array.from(studentMap.values());
       }
-
-      const mssvs = uniqueStudents.map((item: any) => item.mssv);
-
-      // Tìm sinh viên đã có trong hệ thống
-      const { data: existingStudents, error: findError } = await adminClient
-        .from("students")
-        .select("id, mssv")
-        .in("mssv", mssvs);
-
-      if (findError) throw findError;
-
-      const existingMssvs = new Set(
-        (existingStudents || []).map((item) => item.mssv)
-      );
-
-      // Chỉ tạo những sinh viên chưa tồn tại
-      const newStudents = uniqueStudents.filter(
-        (item: any) => !existingMssvs.has(item.mssv)
-      );
-
-      if (newStudents.length > 0) {
-        const { error: insertStudentError } = await adminClient
-          .from("students")
-          .insert(newStudents);
-
-        if (insertStudentError) throw insertStudentError;
-
-        created = newStudents.length;
-      }
-
-      // Lấy lại toàn bộ ID sinh viên
-      const { data: allStudents, error: allStudentsError } =
-        await adminClient
-          .from("students")
-          .select("id, mssv")
-          .in("mssv", mssvs);
-
-      if (allStudentsError) throw allStudentsError;
-
-      const foundMssvs = new Set(
-        (allStudents || []).map((item) => item.mssv)
-      );
-
-      notFound = mssvs.filter((mssv: string) => !foundMssvs.has(mssv));
-
-      studentIds = (allStudents || []).map((item) => item.id);
     } else {
-      // Giữ cách thêm sinh viên cũ bằng MSSV
+      // ==========================================
+      // TRƯỜNG HỢP THÊM SINH VIÊN BẰNG MSSV
+      // Giữ nguyên chức năng cũ
+      // ==========================================
       const mssvs = (Array.isArray(body.mssvs) ? body.mssvs : [])
         .filter((item: any) => typeof item === "string")
         .map((item: string) => item.trim())
@@ -251,10 +356,11 @@ export async function POST(
         );
       }
 
-      const { data: foundStudents, error: studentError } = await adminClient
-        .from("students")
-        .select("id, mssv")
-        .in("mssv", mssvs);
+      const { data: foundStudents, error: studentError } =
+        await adminClient
+          .from("students")
+          .select("id, mssv")
+          .in("mssv", mssvs);
 
       if (studentError) throw studentError;
 
@@ -262,33 +368,70 @@ export async function POST(
         (foundStudents || []).map((item) => item.mssv)
       );
 
-      notFound = mssvs.filter((mssv: string) => !foundMssvs.has(mssv));
+      notFound = mssvs.filter(
+        (mssv: string) => !foundMssvs.has(mssv)
+      );
 
       studentIds = (foundStudents || []).map((item) => item.id);
     }
 
-    if (studentIds.length === 0) {
-      return NextResponse.json({
-        added: 0,
-        created,
-        notFound,
+    // ==========================================
+    // KIỂM TRA SINH VIÊN ĐÃ CÓ TRONG CHƯƠNG TRÌNH
+    // ==========================================
+    let existingIds = new Set<string>();
+
+    if (studentIds.length > 0) {
+      const { data: existing, error: existingError } =
+        await adminClient
+          .from("danhsachsinhvienthamgiachuongtrinh")
+          .select("student_id")
+          .eq("program_id", programId)
+          .in("student_id", studentIds);
+
+      if (existingError) throw existingError;
+
+      existingIds = new Set(
+        (existing || []).map((item) => item.student_id)
+      );
+    }
+
+    // Ghi nhận từng dòng Excel đã có trong chương trình
+    if (Array.isArray(body.students) && existingIds.size > 0) {
+      const { data: existingStudentRecords, error: recordsError } =
+        await adminClient
+          .from("students")
+          .select("id, mssv")
+          .in(
+            "mssv",
+            uniqueStudents.map((item) => item.mssv)
+          );
+
+      if (recordsError) throw recordsError;
+
+      const existingStudentMap = new Map(
+        (existingStudentRecords || []).map((item) => [
+          item.mssv,
+          item.id,
+        ])
+      );
+
+      uniqueStudents.forEach((item) => {
+        const studentId = existingStudentMap.get(item.mssv);
+
+        if (studentId && existingIds.has(studentId)) {
+          alreadyInProgram.push({
+            row_number: item.row_number,
+            mssv: item.mssv,
+            ho_ten: item.ho_ten,
+          });
+        }
       });
     }
 
-    // Kiểm tra sinh viên đã có trong chương trình chưa
-    const { data: existing, error: existingError } = await adminClient
-      .from("danhsachsinhvienthamgiachuongtrinh")
-      .select("student_id")
-      .eq("program_id", programId)
-      .in("student_id", studentIds);
-
-    if (existingError) throw existingError;
-
-    const existingIds = new Set(
-      (existing || []).map((item) => item.student_id)
+    // Lọc những sinh viên chưa tham gia chương trình
+    const newIds = studentIds.filter(
+      (id) => !existingIds.has(id)
     );
-
-    const newIds = studentIds.filter((id) => !existingIds.has(id));
 
     // Thêm sinh viên vào chương trình
     if (newIds.length > 0) {
@@ -306,10 +449,15 @@ export async function POST(
     }
 
     return NextResponse.json({
+      totalRows,
       added: newIds.length,
       created,
       notFound,
       skipped: studentIds.length - newIds.length,
+      invalidRows,
+      duplicateRows,
+      notFoundRows,
+      alreadyInProgram,
     });
   } catch (error) {
     console.error("POST participants error:", error);

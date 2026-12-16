@@ -34,9 +34,19 @@ type ExcelStudent = {
   mssv: string;
   ho_ten: string;
   lop: string;
+  row_number: number;
 };
+function getTodayLocal() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
 
 function ProgramStudentsContent() {
+  const [issueDate, setIssueDate] = useState(getTodayLocal());
   const params = useParams();
   const router = useRouter();
   const programId = params.id as string;
@@ -167,120 +177,208 @@ function ProgramStudentsContent() {
       .replace(/\s+/g, " ");
   }
 
-  async function handleImportExcel(file: File) {
-    setSaving(true);
-    setError("");
-    setMessage("");
+  
+async function handleImportExcel(file: File) {
+  setSaving(true);
+  setError("");
+  setMessage("");
 
-    try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+  try {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array" });
+    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
 
-      if (!firstSheet) {
-        throw new Error("File Excel không có dữ liệu.");
-      }
+    if (!firstSheet) {
+      throw new Error("File Excel không có dữ liệu.");
+    }
 
-      const rows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
-        header: 1,
-        defval: "",
-      });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
+      header: 1,
+      defval: "",
+    });
 
-      if (rows.length < 2) {
-        throw new Error("File Excel chưa có dữ liệu sinh viên.");
-      }
+    if (rows.length < 2) {
+      throw new Error("File Excel chưa có dữ liệu sinh viên.");
+    }
 
-      const headerRowIndex = rows.findIndex((row) => {
-        const headers = row.map(normalizeHeader);
+    const headerRowIndex = rows.findIndex((row) => {
+      const headers = row.map(normalizeHeader);
 
-        const hasMssv = headers.some(
-          (h) => h === "mssv" || h === "ma so sinh vien"
-        );
-
-        const hasName = headers.some(
-          (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
-        );
-
-        return hasMssv && hasName;
-      });
-
-      if (headerRowIndex === -1 || headerRowIndex >= 15) {
-        throw new Error(
-          "Không tìm thấy dòng tiêu đề có MSSV và Họ và tên trong 15 dòng đầu tiên."
-        );
-      }
-
-      const headers = rows[headerRowIndex].map(normalizeHeader);
-
-      const mssvIndex = headers.findIndex(
+      const hasMssv = headers.some(
         (h) => h === "mssv" || h === "ma so sinh vien"
       );
 
-      const nameIndex = headers.findIndex(
+      const hasName = headers.some(
         (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
       );
 
-      const classIndex = headers.findIndex(
-        (h) => h === "lop" || h === "ma lop"
+      return hasMssv && hasName;
+    });
+
+    if (headerRowIndex === -1 || headerRowIndex >= 15) {
+      throw new Error(
+        "Không tìm thấy dòng tiêu đề có MSSV và Họ và tên trong 15 dòng đầu tiên."
       );
-
-      if (mssvIndex === -1 || nameIndex === -1) {
-        throw new Error("Không tìm thấy cột MSSV hoặc Họ và tên.");
-      }
-
-      const importedStudents: ExcelStudent[] = rows
-        .slice(headerRowIndex + 1)
-        .map((row) => ({
-          mssv: String(row[mssvIndex] ?? "").trim(),
-          ho_ten: String(row[nameIndex] ?? "").trim(),
-          lop:
-            classIndex !== -1
-              ? String(row[classIndex] ?? "").trim()
-              : "",
-        }))
-        .filter((item) => item.mssv !== "" && item.ho_ten !== "");
-
-      if (importedStudents.length === 0) {
-        throw new Error("Không có sinh viên hợp lệ trong file Excel.");
-      }
-
-      const response = await fetch(
-        `/api/admin/chuong-trinh/${programId}/sinh-vien`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ students: importedStudents }),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Không nhập được danh sách Excel."
-        );
-      }
-
-      setMessage(
-        `Nhập Excel thành công! Đã thêm: ${
-          result.added || 0
-        }; tạo mới: ${result.created || 0}; bỏ qua trùng: ${
-          result.skipped || 0
-        }; không tìm thấy: ${result.notFound?.length || 0}.`
-      );
-
-      await loadStudents(token);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể đọc file Excel."
-      );
-    } finally {
-      setSaving(false);
     }
+
+    const headers = rows[headerRowIndex].map(normalizeHeader);
+
+    const mssvIndex = headers.findIndex(
+      (h) => h === "mssv" || h === "ma so sinh vien"
+    );
+
+    const nameIndex = headers.findIndex(
+      (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
+    );
+
+    const classIndex = headers.findIndex((h) =>
+      [
+        "lop",
+        "ma lop",
+        "chi doan",
+        "ten chi doan",
+        "chi hoi",
+        "ten chi hoi",
+      ].includes(h)
+    );
+
+    if (mssvIndex === -1 || nameIndex === -1) {
+      throw new Error("Không tìm thấy cột MSSV hoặc Họ và tên.");
+    }
+
+    // Đọc dữ liệu và giữ lại số dòng Excel gốc
+    const importedStudents: ExcelStudent[] = rows
+      .slice(headerRowIndex + 1)
+      .map((row, index) => ({
+        row_number: headerRowIndex + index + 2,
+        mssv: String(row[mssvIndex] ?? "").trim(),
+        ho_ten: String(row[nameIndex] ?? "").trim(),
+        lop:
+          classIndex !== -1
+            ? String(row[classIndex] ?? "").trim()
+            : "",
+      }))
+      .filter(
+        (item) =>
+          item.mssv !== "" ||
+          item.ho_ten !== "" ||
+          item.lop !== ""
+      );
+
+    if (importedStudents.length === 0) {
+      throw new Error("Không tìm thấy dữ liệu sinh viên trong file Excel.");
+    }
+
+    const response = await fetch(
+      `/api/admin/chuong-trinh/${programId}/sinh-vien`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ students: importedStudents }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || "Không nhập được danh sách Excel."
+      );
+    }
+
+    // Tạo nội dung báo cáo
+    const invalidRows = Array.isArray(result.invalidRows)
+      ? result.invalidRows
+      : [];
+
+    const duplicateRows = Array.isArray(result.duplicateRows)
+      ? result.duplicateRows
+      : [];
+
+    const notFoundRows = Array.isArray(result.notFoundRows)
+      ? result.notFoundRows
+      : [];
+
+    const alreadyInProgram = Array.isArray(result.alreadyInProgram)
+      ? result.alreadyInProgram
+      : [];
+
+    const formatRows = (
+      items: {
+        row_number: number;
+        mssv: string;
+        ho_ten: string;
+        reason?: string;
+      }[]
+    ) =>
+      items
+        .map((item) => {
+          const reason = item.reason ? ` - ${item.reason}` : "";
+          return `Dòng ${item.row_number}: ${item.mssv || "(trống)"} - ${
+            item.ho_ten || "(trống)"
+          }${reason}`;
+        })
+        .join("\n");
+
+    const report = [
+      `NHẬP EXCEL HOÀN TẤT`,
+      ``,
+      `Tổng số dòng có dữ liệu: ${result.totalRows ?? importedStudents.length}`,
+      `Thêm vào chương trình thành công: ${result.added || 0}`,
+      `Tạo tài khoản sinh viên mới: ${result.created || 0}`,
+      `Đã có trong chương trình: ${alreadyInProgram.length}`,
+      `Trùng MSSV trong file Excel: ${duplicateRows.length}`,
+      `Thiếu thông tin: ${invalidRows.length}`,
+      `Không tìm thấy trong hệ thống: ${notFoundRows.length}`,
+    ];
+
+    if (invalidRows.length > 0) {
+      report.push(
+        ``,
+        `CHI TIẾT DÒNG THIẾU THÔNG TIN:`,
+        formatRows(invalidRows)
+      );
+    }
+
+    if (duplicateRows.length > 0) {
+      report.push(
+        ``,
+        `CHI TIẾT DÒNG TRÙNG MSSV:`,
+        formatRows(duplicateRows)
+      );
+    }
+
+    if (notFoundRows.length > 0) {
+      report.push(
+        ``,
+        `CHI TIẾT DÒNG KHÔNG TÌM THẤY:`,
+        formatRows(notFoundRows)
+      );
+    }
+
+    if (alreadyInProgram.length > 0) {
+      report.push(
+        ``,
+        `CHI TIẾT SINH VIÊN ĐÃ CÓ TRONG CHƯƠNG TRÌNH:`,
+        formatRows(alreadyInProgram)
+      );
+    }
+
+    setMessage(report.join("\n"));
+
+    await loadStudents(token);
+  } catch (err) {
+    setError(
+      err instanceof Error ? err.message : "Không thể đọc file Excel."
+    );
+  } finally {
+    setSaving(false);
   }
+}
+
 
   async function handleDelete(item: Participant) {
     const student = Array.isArray(item.students)
@@ -363,8 +461,12 @@ function ProgramStudentsContent() {
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${token}`,
-          },
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${token}`,
+},
+body: JSON.stringify({
+  ngay_phat_hanh: issueDate,
+}),
         }
       );
 
@@ -437,8 +539,12 @@ function ProgramStudentsContent() {
             {
               method: "POST",
               headers: {
-                Authorization: `Bearer ${token}`,
-              },
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${token}`,
+},
+body: JSON.stringify({
+  ngay_phat_hanh: issueDate,
+}),
             }
           );
 
@@ -703,6 +809,45 @@ function ProgramStudentsContent() {
         <h1 style={{ color: "#174783" }}>
           Quản lý sinh viên tham gia
         </h1>
+        <div
+  style={{
+    background: "#fff7ed",
+    border: "1px solid #fed7aa",
+    borderRadius: 10,
+    padding: 16,
+    marginBottom: 20,
+  }}
+>
+  <label
+    htmlFor="issueDate"
+    style={{
+      display: "block",
+      fontWeight: 700,
+      color: "#9a3412",
+      marginBottom: 8,
+    }}
+  >
+    Ngày cấp giấy chứng nhận
+  </label>
+
+  <input
+    id="issueDate"
+    type="date"
+    value={issueDate}
+    onChange={(e) => setIssueDate(e.target.value)}
+    style={{
+      padding: 10,
+      border: "1px solid #fdba74",
+      borderRadius: 8,
+      fontSize: 15,
+    }}
+  />
+
+  <p style={{ marginBottom: 0, fontSize: 13, color: "#9a3412" }}>
+    Ngày này sẽ được sử dụng khi tạo GCN tự động từng sinh viên
+    hoặc tạo GCN hàng loạt.
+  </p>
+</div>
 
         <div
           style={{
@@ -718,8 +863,8 @@ function ProgramStudentsContent() {
           </h3>
 
           <p>
-            File Excel cần có các cột: <b>MSSV</b>, <b>Họ và tên</b>,{" "}
-            <b>Lớp</b>.
+            File Excel cần có các cột: <b>MSSV</b>, <b>Họ và tên</b>,
+<b>Lớp hoặc Chi đoàn/Chi hội</b>.
           </p>
 
           <p style={{ fontSize: 13, color: "#475569" }}>
@@ -836,7 +981,7 @@ function ProgramStudentsContent() {
               marginBottom: 16,
             }}
           >
-            ✨ {bulkProgress}
+             {bulkProgress}
           </p>
         )}
 
@@ -957,7 +1102,7 @@ function ProgramStudentsContent() {
                             >
                               {issuingId === item.id
                                 ? "Đang tạo GCN..."
-                                : "✨ Tạo GCN tự động"}
+                                : " Tạo GCN tự động"}
                             </button>
 
                             {isRevoked && (
