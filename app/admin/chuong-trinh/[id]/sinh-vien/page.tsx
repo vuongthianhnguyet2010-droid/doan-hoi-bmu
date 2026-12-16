@@ -36,17 +36,9 @@ type ExcelStudent = {
   lop: string;
   row_number: number;
 };
-function getTodayLocal() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
 
-  return `${year}-${month}-${day}`;
-}
 
 function ProgramStudentsContent() {
-  const [issueDate, setIssueDate] = useState(getTodayLocal());
   const params = useParams();
   const router = useRouter();
   const programId = params.id as string;
@@ -64,6 +56,7 @@ function ProgramStudentsContent() {
   const [certificateFiles, setCertificateFiles] =
     useState<Record<string, File | null>>({});
   const [issuingId, setIssuingId] = useState("");
+  const [previewingId, setPreviewingId] = useState("");
 
   // Tạo GCN hàng loạt
   const [bulkGenerating, setBulkGenerating] = useState(false);
@@ -232,15 +225,19 @@ async function handleImportExcel(file: File) {
     );
 
     const classIndex = headers.findIndex((h) =>
-      [
-        "lop",
-        "ma lop",
-        "chi doan",
-        "ten chi doan",
-        "chi hoi",
-        "ten chi hoi",
-      ].includes(h)
-    );
+  [
+    "lop",
+    "ma lop",
+    "chi doan",
+    "ten chi doan",
+    "chi hoi",
+    "ten chi hoi",
+    "chi doan/chi hoi",
+    "chi doan chi hoi",
+    "ten chi doan/chi hoi",
+    "lop hoac chi doan/chi hoi",
+  ].includes(h)
+);
 
     if (mssvIndex === -1 || nameIndex === -1) {
       throw new Error("Không tìm thấy cột MSSV hoặc Họ và tên.");
@@ -431,7 +428,75 @@ async function handleImportExcel(file: File) {
       setError("Không thể kết nối máy chủ.");
     }
   }
+// Xem trước giấy chứng nhận, không cấp thật
+async function handlePreviewCertificate(item: Participant) {
+  const student = Array.isArray(item.students)
+    ? item.students[0]
+    : item.students;
 
+  if (!student) {
+    setError("Không tìm thấy thông tin sinh viên.");
+    return;
+  }
+
+  // Mở tab ngay khi người dùng bấm để tránh trình duyệt chặn popup
+  const previewWindow = window.open("about:blank", "_blank");
+
+  if (!previewWindow) {
+    setError("Trình duyệt đang chặn cửa sổ xem trước. Hãy cho phép mở cửa sổ bật lên.");
+    return;
+  }
+
+  previewWindow.document.title = "Đang tạo bản xem trước GCN...";
+  previewWindow.document.body.innerHTML =
+    "<p style='font-family:Arial;padding:24px'>Đang tạo bản xem trước giấy chứng nhận...</p>";
+
+  setPreviewingId(item.id);
+  setError("");
+
+  try {
+    const response = await fetch(
+      `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/tao-tu-dong`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+  preview: true,
+}),
+      }
+    );
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(
+        result.message || "Không tạo được bản xem trước."
+      );
+    }
+
+    const pdfBlob = await response.blob();
+    const pdfUrl = URL.createObjectURL(pdfBlob);
+
+    previewWindow.location.href = pdfUrl;
+
+    // Giữ URL đủ lâu để trình duyệt tải và hiển thị PDF
+    window.setTimeout(() => {
+      URL.revokeObjectURL(pdfUrl);
+    }, 60000);
+  } catch (err) {
+    previewWindow.close();
+
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Không thể xem trước giấy chứng nhận."
+    );
+  } finally {
+    setPreviewingId("");
+  }
+}
   // Tạo giấy chứng nhận tự động từ mẫu
   async function handleAutoGenerate(item: Participant) {
     const student = Array.isArray(item.students)
@@ -464,9 +529,7 @@ async function handleImportExcel(file: File) {
   "Content-Type": "application/json",
   Authorization: `Bearer ${token}`,
 },
-body: JSON.stringify({
-  ngay_phat_hanh: issueDate,
-}),
+body: JSON.stringify({}),
         }
       );
 
@@ -542,9 +605,7 @@ body: JSON.stringify({
   "Content-Type": "application/json",
   Authorization: `Bearer ${token}`,
 },
-body: JSON.stringify({
-  ngay_phat_hanh: issueDate,
-}),
+body: JSON.stringify({}),
             }
           );
 
@@ -809,46 +870,7 @@ body: JSON.stringify({
         <h1 style={{ color: "#174783" }}>
           Quản lý sinh viên tham gia
         </h1>
-        <div
-  style={{
-    background: "#fff7ed",
-    border: "1px solid #fed7aa",
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 20,
-  }}
->
-  <label
-    htmlFor="issueDate"
-    style={{
-      display: "block",
-      fontWeight: 700,
-      color: "#9a3412",
-      marginBottom: 8,
-    }}
-  >
-    Ngày cấp giấy chứng nhận
-  </label>
-
-  <input
-    id="issueDate"
-    type="date"
-    value={issueDate}
-    onChange={(e) => setIssueDate(e.target.value)}
-    style={{
-      padding: 10,
-      border: "1px solid #fdba74",
-      borderRadius: 8,
-      fontSize: 15,
-    }}
-  />
-
-  <p style={{ marginBottom: 0, fontSize: 13, color: "#9a3412" }}>
-    Ngày này sẽ được sử dụng khi tạo GCN tự động từng sinh viên
-    hoặc tạo GCN hàng loạt.
-  </p>
-</div>
-
+        
         <div
           style={{
             background: "#eff6ff",

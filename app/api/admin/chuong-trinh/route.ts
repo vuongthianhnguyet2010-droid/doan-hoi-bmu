@@ -108,14 +108,15 @@ export async function POST(request: Request) {
   const { data, error } = await supabase
     .from("quanlycacchuongtrinhdoanhoi")
     .insert({
-      ten_chuong_trinh: body.ten_chuong_trinh.trim(),
-      mo_ta: body.mo_ta || null,
-      ngay_bat_dau: body.ngay_bat_dau || null,
-      ngay_ket_thuc: body.ngay_ket_thuc || null,
-      don_vi_to_chuc: body.don_vi_to_chuc || null,
-      so_quyet_dinh: body.so_quyet_dinh?.trim() || null,
-      trang_thai: "draft",
-    })
+  ten_chuong_trinh: body.ten_chuong_trinh.trim(),
+  mo_ta: null,
+  ngay_bat_dau: null,
+  ngay_ket_thuc: null,
+  don_vi_to_chuc: body.don_vi_to_chuc || null,
+  so_quyet_dinh: body.so_quyet_dinh?.trim() || null,
+  ngay_cap_gcn: body.ngay_cap_gcn || null,
+  trang_thai: "draft",
+})
     .select()
     .single();
 
@@ -151,26 +152,28 @@ export async function PATCH(request: Request) {
   }
 
   const allowedFields = [
-    "ten_chuong_trinh",
-    "mo_ta",
-    "ngay_bat_dau",
-    "ngay_ket_thuc",
-    "don_vi_to_chuc",
-    "so_quyet_dinh",
-    "trang_thai",
-  ];
+  "ten_chuong_trinh",
+  "don_vi_to_chuc",
+  "so_quyet_dinh",
+  "ngay_cap_gcn",
+  "trang_thai",
+];
 
   const cleanUpdates: Record<string, unknown> = {};
 
   for (const field of allowedFields) {
-    if (field in updates) {
-      cleanUpdates[field] =
-        field === "so_quyet_dinh" &&
-        typeof updates[field] === "string"
-          ? updates[field].trim() || null
-          : updates[field];
+  if (field in updates) {
+    if (
+      (field === "so_quyet_dinh" ||
+        field === "ngay_cap_gcn") &&
+      typeof updates[field] === "string"
+    ) {
+      cleanUpdates[field] = updates[field].trim() || null;
+    } else {
+      cleanUpdates[field] = updates[field];
     }
   }
+}
 
   const { data, error } = await supabase
     .from("quanlycacchuongtrinhdoanhoi")

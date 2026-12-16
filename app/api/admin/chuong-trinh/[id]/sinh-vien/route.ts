@@ -278,8 +278,41 @@ export async function POST(
         if (findError) throw findError;
 
         const existingMssvs = new Set(
-          (existingStudents || []).map((item) => item.mssv)
-        );
+  (existingStudents || []).map((item) => item.mssv)
+);
+
+// Cập nhật họ tên và Chi đoàn/Chi hội cho sinh viên đã tồn tại
+const existingStudentMap = new Map(
+  (existingStudents || []).map((item) => [
+    item.mssv,
+    item.id,
+  ])
+);
+
+for (const item of uniqueStudents) {
+  const existingId = existingStudentMap.get(item.mssv);
+
+  if (!existingId) continue;
+
+  const updateData: {
+    ho_ten: string;
+    lop?: string;
+  } = {
+    ho_ten: item.ho_ten,
+  };
+
+  // Chỉ cập nhật lớp khi Excel có dữ liệu
+  if (item.lop) {
+    updateData.lop = item.lop;
+  }
+
+  const { error: updateError } = await adminClient
+    .from("students")
+    .update(updateData)
+    .eq("id", existingId);
+
+  if (updateError) throw updateError;
+}
 
         // Chỉ tạo sinh viên chưa tồn tại
         const newStudents = uniqueStudents
