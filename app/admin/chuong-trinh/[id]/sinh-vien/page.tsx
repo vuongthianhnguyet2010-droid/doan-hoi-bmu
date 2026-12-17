@@ -37,7 +37,6 @@ type ExcelStudent = {
   row_number: number;
 };
 
-
 function ProgramStudentsContent() {
   const params = useParams();
   const router = useRouter();
@@ -57,6 +56,13 @@ function ProgramStudentsContent() {
     useState<Record<string, File | null>>({});
   const [issuingId, setIssuingId] = useState("");
   const [previewingId, setPreviewingId] = useState("");
+
+  // Chỉ hiện nút lưu ảnh sau khi đã bấm xem GCN thành công
+  const [viewedCertificateIds, setViewedCertificateIds] =
+    useState<string[]>([]);
+
+  // Trạng thái đang tạo ảnh PNG
+  const [savingImageId, setSavingImageId] = useState("");
 
   // Tạo GCN hàng loạt
   const [bulkGenerating, setBulkGenerating] = useState(false);
@@ -170,212 +176,207 @@ function ProgramStudentsContent() {
       .replace(/\s+/g, " ");
   }
 
-  
-async function handleImportExcel(file: File) {
-  setSaving(true);
-  setError("");
-  setMessage("");
+  async function handleImportExcel(file: File) {
+    setSaving(true);
+    setError("");
+    setMessage("");
 
-  try {
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array" });
-    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
 
-    if (!firstSheet) {
-      throw new Error("File Excel không có dữ liệu.");
-    }
+      if (!firstSheet) {
+        throw new Error("File Excel không có dữ liệu.");
+      }
 
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
-      header: 1,
-      defval: "",
-    });
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
+        header: 1,
+        defval: "",
+      });
 
-    if (rows.length < 2) {
-      throw new Error("File Excel chưa có dữ liệu sinh viên.");
-    }
+      if (rows.length < 2) {
+        throw new Error("File Excel chưa có dữ liệu sinh viên.");
+      }
 
-    const headerRowIndex = rows.findIndex((row) => {
-      const headers = row.map(normalizeHeader);
+      const headerRowIndex = rows.findIndex((row) => {
+        const headers = row.map(normalizeHeader);
 
-      const hasMssv = headers.some(
+        const hasMssv = headers.some(
+          (h) => h === "mssv" || h === "ma so sinh vien"
+        );
+
+        const hasName = headers.some(
+          (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
+        );
+
+        return hasMssv && hasName;
+      });
+
+      if (headerRowIndex === -1 || headerRowIndex >= 15) {
+        throw new Error(
+          "Không tìm thấy dòng tiêu đề có MSSV và Họ và tên trong 15 dòng đầu tiên."
+        );
+      }
+
+      const headers = rows[headerRowIndex].map(normalizeHeader);
+
+      const mssvIndex = headers.findIndex(
         (h) => h === "mssv" || h === "ma so sinh vien"
       );
 
-      const hasName = headers.some(
+      const nameIndex = headers.findIndex(
         (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
       );
 
-      return hasMssv && hasName;
-    });
-
-    if (headerRowIndex === -1 || headerRowIndex >= 15) {
-      throw new Error(
-        "Không tìm thấy dòng tiêu đề có MSSV và Họ và tên trong 15 dòng đầu tiên."
-      );
-    }
-
-    const headers = rows[headerRowIndex].map(normalizeHeader);
-
-    const mssvIndex = headers.findIndex(
-      (h) => h === "mssv" || h === "ma so sinh vien"
-    );
-
-    const nameIndex = headers.findIndex(
-      (h) => h === "ho va ten" || h === "ho ten" || h === "hoten"
-    );
-
-    const classIndex = headers.findIndex((h) =>
-  [
-    "lop",
-    "ma lop",
-    "chi doan",
-    "ten chi doan",
-    "chi hoi",
-    "ten chi hoi",
-    "chi doan/chi hoi",
-    "chi doan chi hoi",
-    "ten chi doan/chi hoi",
-    "lop hoac chi doan/chi hoi",
-  ].includes(h)
-);
-
-    if (mssvIndex === -1 || nameIndex === -1) {
-      throw new Error("Không tìm thấy cột MSSV hoặc Họ và tên.");
-    }
-
-    // Đọc dữ liệu và giữ lại số dòng Excel gốc
-    const importedStudents: ExcelStudent[] = rows
-      .slice(headerRowIndex + 1)
-      .map((row, index) => ({
-        row_number: headerRowIndex + index + 2,
-        mssv: String(row[mssvIndex] ?? "").trim(),
-        ho_ten: String(row[nameIndex] ?? "").trim(),
-        lop:
-          classIndex !== -1
-            ? String(row[classIndex] ?? "").trim()
-            : "",
-      }))
-      .filter(
-        (item) =>
-          item.mssv !== "" ||
-          item.ho_ten !== "" ||
-          item.lop !== ""
+      const classIndex = headers.findIndex((h) =>
+        [
+          "lop",
+          "ma lop",
+          "chi doan",
+          "ten chi doan",
+          "chi hoi",
+          "ten chi hoi",
+          "chi doan/chi hoi",
+          "chi doan chi hoi",
+          "ten chi doan/chi hoi",
+          "lop hoac chi doan/chi hoi",
+        ].includes(h)
       );
 
-    if (importedStudents.length === 0) {
-      throw new Error("Không tìm thấy dữ liệu sinh viên trong file Excel.");
-    }
-
-    const response = await fetch(
-      `/api/admin/chuong-trinh/${programId}/sinh-vien`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ students: importedStudents }),
+      if (mssvIndex === -1 || nameIndex === -1) {
+        throw new Error("Không tìm thấy cột MSSV hoặc Họ và tên.");
       }
-    );
 
-    const result = await response.json();
+      const importedStudents: ExcelStudent[] = rows
+        .slice(headerRowIndex + 1)
+        .map((row, index) => ({
+          row_number: headerRowIndex + index + 2,
+          mssv: String(row[mssvIndex] ?? "").trim(),
+          ho_ten: String(row[nameIndex] ?? "").trim(),
+          lop:
+            classIndex !== -1
+              ? String(row[classIndex] ?? "").trim()
+              : "",
+        }))
+        .filter(
+          (item) =>
+            item.mssv !== "" ||
+            item.ho_ten !== "" ||
+            item.lop !== ""
+        );
 
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Không nhập được danh sách Excel."
+      if (importedStudents.length === 0) {
+        throw new Error("Không tìm thấy dữ liệu sinh viên trong file Excel.");
+      }
+
+      const response = await fetch(
+        `/api/admin/chuong-trinh/${programId}/sinh-vien`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ students: importedStudents }),
+        }
       );
-    }
 
-    // Tạo nội dung báo cáo
-    const invalidRows = Array.isArray(result.invalidRows)
-      ? result.invalidRows
-      : [];
+      const result = await response.json();
 
-    const duplicateRows = Array.isArray(result.duplicateRows)
-      ? result.duplicateRows
-      : [];
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Không nhập được danh sách Excel."
+        );
+      }
 
-    const notFoundRows = Array.isArray(result.notFoundRows)
-      ? result.notFoundRows
-      : [];
+      const invalidRows = Array.isArray(result.invalidRows)
+        ? result.invalidRows
+        : [];
 
-    const alreadyInProgram = Array.isArray(result.alreadyInProgram)
-      ? result.alreadyInProgram
-      : [];
+      const duplicateRows = Array.isArray(result.duplicateRows)
+        ? result.duplicateRows
+        : [];
 
-    const formatRows = (
-      items: {
-        row_number: number;
-        mssv: string;
-        ho_ten: string;
-        reason?: string;
-      }[]
-    ) =>
-      items
-        .map((item) => {
-          const reason = item.reason ? ` - ${item.reason}` : "";
-          return `Dòng ${item.row_number}: ${item.mssv || "(trống)"} - ${
-            item.ho_ten || "(trống)"
-          }${reason}`;
-        })
-        .join("\n");
+      const notFoundRows = Array.isArray(result.notFoundRows)
+        ? result.notFoundRows
+        : [];
 
-    const report = [
-      `NHẬP EXCEL HOÀN TẤT`,
-      ``,
-      `Tổng số dòng có dữ liệu: ${result.totalRows ?? importedStudents.length}`,
-      `Thêm vào chương trình thành công: ${result.added || 0}`,
-      `Tạo tài khoản sinh viên mới: ${result.created || 0}`,
-      `Đã có trong chương trình: ${alreadyInProgram.length}`,
-      `Trùng MSSV trong file Excel: ${duplicateRows.length}`,
-      `Thiếu thông tin: ${invalidRows.length}`,
-      `Không tìm thấy trong hệ thống: ${notFoundRows.length}`,
-    ];
+      const alreadyInProgram = Array.isArray(result.alreadyInProgram)
+        ? result.alreadyInProgram
+        : [];
 
-    if (invalidRows.length > 0) {
-      report.push(
+      const formatRows = (
+        items: {
+          row_number: number;
+          mssv: string;
+          ho_ten: string;
+          reason?: string;
+        }[]
+      ) =>
+        items
+          .map((item) => {
+            const reason = item.reason ? ` - ${item.reason}` : "";
+            return `Dòng ${item.row_number}: ${item.mssv || "(trống)"} - ${
+              item.ho_ten || "(trống)"
+            }${reason}`;
+          })
+          .join("\n");
+
+      const report = [
+        `NHẬP EXCEL HOÀN TẤT`,
         ``,
-        `CHI TIẾT DÒNG THIẾU THÔNG TIN:`,
-        formatRows(invalidRows)
+        `Tổng số dòng có dữ liệu: ${result.totalRows ?? importedStudents.length}`,
+        `Thêm vào chương trình thành công: ${result.added || 0}`,
+        `Tạo tài khoản sinh viên mới: ${result.created || 0}`,
+        `Đã có trong chương trình: ${alreadyInProgram.length}`,
+        `Trùng MSSV trong file Excel: ${duplicateRows.length}`,
+        `Thiếu thông tin: ${invalidRows.length}`,
+        `Không tìm thấy trong hệ thống: ${notFoundRows.length}`,
+      ];
+
+      if (invalidRows.length > 0) {
+        report.push(
+          ``,
+          `CHI TIẾT DÒNG THIẾU THÔNG TIN:`,
+          formatRows(invalidRows)
+        );
+      }
+
+      if (duplicateRows.length > 0) {
+        report.push(
+          ``,
+          `CHI TIẾT DÒNG TRÙNG MSSV:`,
+          formatRows(duplicateRows)
+        );
+      }
+
+      if (notFoundRows.length > 0) {
+        report.push(
+          ``,
+          `CHI TIẾT DÒNG KHÔNG TÌM THẤY:`,
+          formatRows(notFoundRows)
+        );
+      }
+
+      if (alreadyInProgram.length > 0) {
+        report.push(
+          ``,
+          `CHI TIẾT SINH VIÊN ĐÃ CÓ TRONG CHƯƠNG TRÌNH:`,
+          formatRows(alreadyInProgram)
+        );
+      }
+
+      setMessage(report.join("\n"));
+      await loadStudents(token);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Không thể đọc file Excel."
       );
+    } finally {
+      setSaving(false);
     }
-
-    if (duplicateRows.length > 0) {
-      report.push(
-        ``,
-        `CHI TIẾT DÒNG TRÙNG MSSV:`,
-        formatRows(duplicateRows)
-      );
-    }
-
-    if (notFoundRows.length > 0) {
-      report.push(
-        ``,
-        `CHI TIẾT DÒNG KHÔNG TÌM THẤY:`,
-        formatRows(notFoundRows)
-      );
-    }
-
-    if (alreadyInProgram.length > 0) {
-      report.push(
-        ``,
-        `CHI TIẾT SINH VIÊN ĐÃ CÓ TRONG CHƯƠNG TRÌNH:`,
-        formatRows(alreadyInProgram)
-      );
-    }
-
-    setMessage(report.join("\n"));
-
-    await loadStudents(token);
-  } catch (err) {
-    setError(
-      err instanceof Error ? err.message : "Không thể đọc file Excel."
-    );
-  } finally {
-    setSaving(false);
   }
-}
-
 
   async function handleDelete(item: Participant) {
     const student = Array.isArray(item.students)
@@ -428,75 +429,77 @@ async function handleImportExcel(file: File) {
       setError("Không thể kết nối máy chủ.");
     }
   }
-// Xem trước giấy chứng nhận, không cấp thật
-async function handlePreviewCertificate(item: Participant) {
-  const student = Array.isArray(item.students)
-    ? item.students[0]
-    : item.students;
 
-  if (!student) {
-    setError("Không tìm thấy thông tin sinh viên.");
-    return;
-  }
+  // Xem trước giấy chứng nhận, không cấp thật
+  async function handlePreviewCertificate(item: Participant) {
+    const student = Array.isArray(item.students)
+      ? item.students[0]
+      : item.students;
 
-  // Mở tab ngay khi người dùng bấm để tránh trình duyệt chặn popup
-  const previewWindow = window.open("about:blank", "_blank");
-
-  if (!previewWindow) {
-    setError("Trình duyệt đang chặn cửa sổ xem trước. Hãy cho phép mở cửa sổ bật lên.");
-    return;
-  }
-
-  previewWindow.document.title = "Đang tạo bản xem trước GCN...";
-  previewWindow.document.body.innerHTML =
-    "<p style='font-family:Arial;padding:24px'>Đang tạo bản xem trước giấy chứng nhận...</p>";
-
-  setPreviewingId(item.id);
-  setError("");
-
-  try {
-    const response = await fetch(
-      `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/tao-tu-dong`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-  preview: true,
-}),
-      }
-    );
-
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      throw new Error(
-        result.message || "Không tạo được bản xem trước."
-      );
+    if (!student) {
+      setError("Không tìm thấy thông tin sinh viên.");
+      return;
     }
 
-    const pdfBlob = await response.blob();
-    const pdfUrl = URL.createObjectURL(pdfBlob);
+    const previewWindow = window.open("about:blank", "_blank");
 
-    previewWindow.location.href = pdfUrl;
+    if (!previewWindow) {
+      setError(
+        "Trình duyệt đang chặn cửa sổ xem trước. Hãy cho phép mở cửa sổ bật lên."
+      );
+      return;
+    }
 
-    // Giữ URL đủ lâu để trình duyệt tải và hiển thị PDF
-    window.setTimeout(() => {
-      URL.revokeObjectURL(pdfUrl);
-    }, 60000);
-  } catch (err) {
-    previewWindow.close();
+    previewWindow.document.title = "Đang tạo bản xem trước GCN...";
+    previewWindow.document.body.innerHTML =
+      "<p style='font-family:Arial;padding:24px'>Đang tạo bản xem trước giấy chứng nhận...</p>";
 
-    setError(
-      err instanceof Error
-        ? err.message
-        : "Không thể xem trước giấy chứng nhận."
-    );
-  } finally {
-    setPreviewingId("");
+    setPreviewingId(item.id);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/tao-tu-dong`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            preview: true,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(
+          result.message || "Không tạo được bản xem trước."
+        );
+      }
+
+      const pdfBlob = await response.blob();
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+
+      previewWindow.location.href = pdfUrl;
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(pdfUrl);
+      }, 60000);
+    } catch (err) {
+      previewWindow.close();
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể xem trước giấy chứng nhận."
+      );
+    } finally {
+      setPreviewingId("");
+    }
   }
-}
+
   // Tạo giấy chứng nhận tự động từ mẫu
   async function handleAutoGenerate(item: Participant) {
     const student = Array.isArray(item.students)
@@ -526,10 +529,10 @@ async function handlePreviewCertificate(item: Participant) {
         {
           method: "POST",
           headers: {
-  "Content-Type": "application/json",
-  Authorization: `Bearer ${token}`,
-},
-body: JSON.stringify({}),
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({}),
         }
       );
 
@@ -540,7 +543,6 @@ body: JSON.stringify({}),
       }
 
       setMessage(`Đã tạo giấy chứng nhận tự động cho ${student.ho_ten}.`);
-
       await loadStudents(token);
     } catch (err) {
       setError(
@@ -602,10 +604,10 @@ body: JSON.stringify({}),
             {
               method: "POST",
               headers: {
-  "Content-Type": "application/json",
-  Authorization: `Bearer ${token}`,
-},
-body: JSON.stringify({}),
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({}),
             }
           );
 
@@ -712,6 +714,20 @@ body: JSON.stringify({}),
   async function handleViewCertificate(item: Participant) {
     setError("");
 
+    // Mở tab ngay khi người dùng bấm nút
+    const openedWindow = window.open("about:blank", "_blank");
+
+    if (!openedWindow) {
+      setError(
+        "Trình duyệt đang chặn cửa sổ xem GCN. Hãy cho phép cửa sổ bật lên."
+      );
+      return;
+    }
+
+    openedWindow.document.title = "Đang tải giấy chứng nhận...";
+    openedWindow.document.body.innerHTML =
+      "<p style='font-family:Arial;padding:24px'>Đang tải giấy chứng nhận...</p>";
+
     try {
       const response = await fetch(
         `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/giay-chung-nhan`,
@@ -730,13 +746,159 @@ body: JSON.stringify({}),
         );
       }
 
-      window.open(result.signedUrl, "_blank", "noopener,noreferrer");
+      openedWindow.location.href = result.signedUrl;
+
+      setViewedCertificateIds((prev) =>
+        prev.includes(item.id) ? prev : [...prev, item.id]
+      );
     } catch (err) {
+      openedWindow.close();
+
       setError(
         err instanceof Error
           ? err.message
           : "Không thể mở giấy chứng nhận."
       );
+    }
+  }
+
+  // Lưu giấy chứng nhận thành ảnh PNG
+  async function handleSaveCertificateImage(item: Participant) {
+    const student = Array.isArray(item.students)
+      ? item.students[0]
+      : item.students;
+
+    setError("");
+    setMessage("");
+    setSavingImageId(item.id);
+
+    let pdf: { destroy: () => Promise<void> } | null = null;
+
+    try {
+      const response = await fetch(
+        `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/giay-chung-nhan`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.signedUrl) {
+        throw new Error(
+          result.message || "Không lấy được file giấy chứng nhận."
+        );
+      }
+
+      const pdfResponse = await fetch(result.signedUrl);
+
+      if (!pdfResponse.ok) {
+        throw new Error("Không tải được file PDF giấy chứng nhận.");
+      }
+
+      const pdfData = await pdfResponse.arrayBuffer();
+
+      const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+
+      const pdfDocument = await pdfjsLib.getDocument({
+        data: new Uint8Array(pdfData),
+      }).promise;
+
+      pdf = pdfDocument;
+
+      const page = await pdfDocument.getPage(1);
+      const viewport = page.getViewport({ scale: 2.5 });
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        throw new Error("Không thể tạo ảnh giấy chứng nhận.");
+      }
+
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+
+      await page.render({
+        canvasContext: context,
+        viewport,
+      }).promise;
+
+      const pngBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error("Không thể xuất ảnh PNG."));
+          }
+        }, "image/png");
+      });
+
+      const safeName = (student?.ho_ten || "Sinh-vien")
+        .replace(/[\\/:*?"<>|]/g, "-")
+        .trim();
+
+      const fileName = `GCN-${safeName}.png`;
+
+      const pngFile = new File([pngBlob], fileName, {
+        type: "image/png",
+      });
+
+      // Chia sẻ ảnh để người dùng chọn lưu vào thư viện
+      if (
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [pngFile] })
+      ) {
+        try {
+          await navigator.share({
+            files: [pngFile],
+            title: `Giấy chứng nhận - ${student?.ho_ten || ""}`,
+          });
+
+          setMessage("Đã mở chức năng chia sẻ ảnh GCN.");
+        } catch (shareError) {
+          if (
+            shareError instanceof Error &&
+            shareError.name === "AbortError"
+          ) {
+            return;
+          }
+
+          throw shareError;
+        }
+      } else {
+        // Trình duyệt không hỗ trợ chia sẻ file: tải PNG về máy
+        const imageUrl = URL.createObjectURL(pngBlob);
+        const link = document.createElement("a");
+
+        link.href = imageUrl;
+        link.download = fileName;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        window.setTimeout(() => {
+          URL.revokeObjectURL(imageUrl);
+        }, 5000);
+
+        setMessage("Đã tải ảnh GCN về thiết bị.");
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể lưu ảnh giấy chứng nhận."
+      );
+    } finally {
+      if (pdf) {
+        await pdf.destroy().catch(() => {});
+      }
+
+      setSavingImageId("");
     }
   }
 
@@ -773,8 +935,14 @@ body: JSON.stringify({}),
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Không thu hồi được giấy chứng nhận.");
+        throw new Error(
+          result.message || "Không thu hồi được giấy chứng nhận."
+        );
       }
+
+      setViewedCertificateIds((prev) =>
+        prev.filter((id) => id !== item.id)
+      );
 
       setMessage("Đã thu hồi giấy chứng nhận.");
       await loadStudents(token);
@@ -870,7 +1038,7 @@ body: JSON.stringify({}),
         <h1 style={{ color: "#174783" }}>
           Quản lý sinh viên tham gia
         </h1>
-        
+
         <div
           style={{
             background: "#eff6ff",
@@ -886,7 +1054,7 @@ body: JSON.stringify({}),
 
           <p>
             File Excel cần có các cột: <b>MSSV</b>, <b>Họ và tên</b>,
-<b>Lớp hoặc Chi đoàn/Chi hội</b>.
+            <b>Lớp hoặc Chi đoàn/Chi hội</b>.
           </p>
 
           <p style={{ fontSize: 13, color: "#475569" }}>
@@ -938,8 +1106,17 @@ body: JSON.stringify({}),
           {saving ? "Đang lưu..." : "Thêm sinh viên"}
         </button>
 
-        {error && <p style={{ color: "#dc2626" }}>{error}</p>}
-        {message && <p style={{ color: "#15803d" }}>{message}</p>}
+        {error && (
+          <p style={{ color: "#dc2626", whiteSpace: "pre-line" }}>
+            {error}
+          </p>
+        )}
+
+        {message && (
+          <p style={{ color: "#15803d", whiteSpace: "pre-line" }}>
+            {message}
+          </p>
+        )}
       </section>
 
       <section style={sectionStyle}>
@@ -1003,7 +1180,7 @@ body: JSON.stringify({}),
               marginBottom: 16,
             }}
           >
-             {bulkProgress}
+            {bulkProgress}
           </p>
         )}
 
@@ -1096,6 +1273,26 @@ body: JSON.stringify({}),
                               Xem GCN
                             </button>
 
+                            {true && (
+                              <button
+                                onClick={() =>
+                                  handleSaveCertificateImage(item)
+                                }
+                                disabled={savingImageId === item.id}
+                                style={{
+                                  ...buttonStyle,
+                                  background: "#15803d",
+                                  padding: "7px 10px",
+                                  opacity:
+                                    savingImageId === item.id ? 0.6 : 1,
+                                }}
+                              >
+                                {savingImageId === item.id
+                                  ? "Đang tạo ảnh PNG..."
+                                  : "↓ Lưu ảnh GCN"}
+                              </button>
+                            )}
+
                             <button
                               onClick={() => handleRevoke(item)}
                               style={{
@@ -1111,7 +1308,9 @@ body: JSON.stringify({}),
                           <div style={{ display: "grid", gap: 7 }}>
                             <button
                               onClick={() => handleAutoGenerate(item)}
-                              disabled={issuingId === item.id || bulkGenerating}
+                              disabled={
+                                issuingId === item.id || bulkGenerating
+                              }
                               style={{
                                 ...buttonStyle,
                                 background: "#7c3aed",
@@ -1124,7 +1323,7 @@ body: JSON.stringify({}),
                             >
                               {issuingId === item.id
                                 ? "Đang tạo GCN..."
-                                : " Tạo GCN tự động"}
+                                : "Tạo GCN tự động"}
                             </button>
 
                             {isRevoked && (
@@ -1166,7 +1365,9 @@ body: JSON.stringify({}),
 
                             <button
                               onClick={() => handleIssue(item)}
-                              disabled={issuingId === item.id || bulkGenerating}
+                              disabled={
+                                issuingId === item.id || bulkGenerating
+                              }
                               style={{
                                 ...buttonStyle,
                                 background: "#15803d",

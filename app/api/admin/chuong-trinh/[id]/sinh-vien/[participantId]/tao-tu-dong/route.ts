@@ -2,11 +2,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { generateCertificatePdf } from "@/app/lib/generate-certificate-pdf";
-
+import { generateCertificatePng } from "@/app/lib/generate-certificate-png";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const publishableKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const secretKey = process.env.SUPABASE_SECRET_KEY!;
 
 const authClient = createClient(supabaseUrl, publishableKey);
@@ -20,13 +19,8 @@ const adminClient = createClient(supabaseUrl, secretKey, {
 
 const BUCKET = "giay-chung-nhan";
 
-// ==========================================
-// NGÀY HIỆN TẠI
-// ==========================================
-
 function getTodayLocalDate() {
   const today = new Date();
-
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const day = String(today.getDate()).padStart(2, "0");
@@ -34,14 +28,8 @@ function getTodayLocalDate() {
   return `${year}-${month}-${day}`;
 }
 
-// ==========================================
-// KIỂM TRA NGÀY
-// ==========================================
-
 function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
 
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(year, month - 1, day, 12);
@@ -53,17 +41,12 @@ function isValidDate(value: string) {
   );
 }
 
-// ==========================================
-// KIỂM TRA QUẢN TRỊ VIÊN
-// ==========================================
-
 async function checkAdmin(request: NextRequest) {
   const authorization = request.headers.get("authorization");
 
   if (!authorization?.startsWith("Bearer ")) return false;
 
   const token = authorization.slice(7);
-
   const { data, error } = await authClient.auth.getUser(token);
 
   if (error || !data.user) return false;
@@ -77,10 +60,6 @@ async function checkAdmin(request: NextRequest) {
   return !adminError && !!admin;
 }
 
-// ==========================================
-// TẠO GCN TỰ ĐỘNG
-// ==========================================
-
 export async function POST(
   request: NextRequest,
   context: {
@@ -88,9 +67,12 @@ export async function POST(
   }
 ) {
   let uploadedPath = "";
+  let uploadedPngPath = "";
+  let currentStep = "Bắt đầu tạo giấy chứng nhận";
 
   try {
-    // KIỂM TRA QUYỀN
+    // 1. Kiểm tra quyền quản trị
+    currentStep = "Kiểm tra quyền quản trị";
 
     if (!(await checkAdmin(request))) {
       return NextResponse.json(
@@ -99,9 +81,7 @@ export async function POST(
       );
     }
 
-    const { id: programId, participantId } =
-      await context.params;
-
+    const { id: programId, participantId } = await context.params;
     const body = await request.json().catch(() => ({}));
 
     const requestedDate =
@@ -109,9 +89,8 @@ export async function POST(
         ? body.ngay_phat_hanh.trim()
         : "";
 
-    // ==========================================
-    // LẤY THÔNG TIN SINH VIÊN THAM GIA
-    // ==========================================
+    // 2. Lấy thông tin sinh viên tham gia chương trình
+    currentStep = "Lấy thông tin sinh viên tham gia chương trình";
 
     const { data: participant, error: participantError } =
       await adminClient
@@ -121,18 +100,17 @@ export async function POST(
         .eq("program_id", programId)
         .maybeSingle();
 
-    if (participantError || !participant) {
+    if (participantError) throw participantError;
+
+    if (!participant) {
       return NextResponse.json(
-        {
-          message: "Không tìm thấy sinh viên trong chương trình.",
-        },
+        { message: "Không tìm thấy sinh viên trong chương trình." },
         { status: 404 }
       );
     }
 
-    // ==========================================
-    // LẤY THÔNG TIN SINH VIÊN
-    // ==========================================
+    // 3. Lấy thông tin sinh viên
+    currentStep = "Lấy thông tin sinh viên";
 
     const { data: student, error: studentError } =
       await adminClient
@@ -141,16 +119,17 @@ export async function POST(
         .eq("id", participant.student_id)
         .maybeSingle();
 
-    if (studentError || !student) {
+    if (studentError) throw studentError;
+
+    if (!student) {
       return NextResponse.json(
         { message: "Không tìm thấy thông tin sinh viên." },
         { status: 404 }
       );
     }
 
-    // ==========================================
-    // LẤY THÔNG TIN CHƯƠNG TRÌNH
-    // ==========================================
+    // 4. Lấy thông tin chương trình
+    currentStep = "Lấy thông tin chương trình";
 
     const { data: program, error: programError } =
       await adminClient
@@ -159,17 +138,16 @@ export async function POST(
         .eq("id", programId)
         .maybeSingle();
 
-    if (programError || !program) {
+    if (programError) throw programError;
+
+    if (!program) {
       return NextResponse.json(
         { message: "Không tìm thấy chương trình." },
         { status: 404 }
       );
     }
 
-    // ==========================================
-    // XÁC ĐỊNH ĐƠN VỊ
-    // ==========================================
-
+    // 5. Xác định đơn vị tổ chức
     const donVi = String(program.don_vi_to_chuc || "")
       .trim()
       .toLowerCase();
@@ -180,19 +158,11 @@ export async function POST(
       throw new Error("Đơn vị tổ chức không hợp lệ.");
     }
 
-    // ==========================================
-    // NGÀY CẤP GCN
-    // ƯU TIÊN NGÀY CẤP ĐÃ LƯU Ở CHƯƠNG TRÌNH
-    // ==========================================
-
-    const programIssueDate = String(
-      program.ngay_cap_gcn || ""
-    ).trim();
+    // 6. Xác định ngày cấp
+    const programIssueDate = String(program.ngay_cap_gcn || "").trim();
 
     const issueDate =
-      programIssueDate ||
-      requestedDate ||
-      getTodayLocalDate();
+      programIssueDate || requestedDate || getTodayLocalDate();
 
     if (!isValidDate(issueDate)) {
       return NextResponse.json(
@@ -201,39 +171,30 @@ export async function POST(
       );
     }
 
-    // ==========================================
-    // SỐ QUYẾT ĐỊNH
-    // ==========================================
+    const soQuyetDinh = String(program.so_quyet_dinh || "").trim();
 
-    const soQuyetDinh = String(
-      program.so_quyet_dinh || ""
-    ).trim();
-
-    // ==========================================
-    // KIỂM TRA GCN ĐÃ TỒN TẠI
-    // ==========================================
+    // 7. Kiểm tra GCN đã tồn tại
+    currentStep = "Kiểm tra giấy chứng nhận hiện có";
 
     const { data: existing, error: existingError } =
       await adminClient
         .from("giaychungnhan")
-        .select("id, file_url, so_chung_nhan, trang_thai")
+        .select("id, file_url, file_png_url, so_chung_nhan, trang_thai")
         .eq("participant_id", participantId)
         .maybeSingle();
 
     if (existingError) throw existingError;
 
-    // ==========================================
-    // CẤP SỐ GCN NỘI BỘ
-    // ==========================================
+    // 8. Lấy số chứng nhận
+    currentStep = "Lấy số chứng nhận";
 
     let soChungNhan = existing?.so_chung_nhan || "";
 
     if (!soChungNhan) {
       const { data: counter, error: counterError } =
-        await adminClient.rpc(
-          "tang_so_giay_chung_nhan",
-          { p_program_id: programId }
-        );
+        await adminClient.rpc("tang_so_giay_chung_nhan", {
+          p_program_id: programId,
+        });
 
       if (counterError) throw counterError;
 
@@ -246,9 +207,8 @@ export async function POST(
         : `${String(counter).padStart(3, "0")}-QĐ/HSV-${programId.slice(0, 6)}`;
     }
 
-    // ==========================================
-    // KIỂM TRA SỐ GCN BỊ TRÙNG
-    // ==========================================
+    // 9. Kiểm tra trùng số chứng nhận
+    currentStep = "Kiểm tra số chứng nhận trùng lặp";
 
     const { data: duplicate, error: duplicateError } =
       await adminClient
@@ -267,9 +227,8 @@ export async function POST(
       );
     }
 
-    // ==========================================
-    // TẠO PDF BẰNG HÀM DÙNG CHUNG
-    // ==========================================
+    // 10. Tạo PDF
+    currentStep = "Đang tạo file PDF";
 
     const pdfBytes = await generateCertificatePdf({
       donVi: String(program.don_vi_to_chuc || ""),
@@ -280,104 +239,163 @@ export async function POST(
       lop: String(student.lop || ""),
     });
 
-    // ==========================================
-    // UPLOAD PDF LÊN SUPABASE STORAGE
-    // ==========================================
+    if (!pdfBytes || pdfBytes.length === 0) {
+      throw new Error("File PDF được tạo nhưng không có dữ liệu.");
+    }
 
-    const safeName = String(
-      student.ho_ten || "sinh-vien"
-    ).replace(/[^a-zA-Z0-9._-]/g, "_");
+    // 11. Chuyển PDF thành PNG
+    currentStep = "Đang chuyển PDF thành ảnh PNG";
 
-    uploadedPath =
-      `${programId}/${participantId}/${Date.now()}-${safeName}.pdf`;
+    const pngBytes = await generateCertificatePng(
+      new Uint8Array(pdfBytes)
+    );
 
-    const { error: uploadError } =
-      await adminClient.storage
-        .from(BUCKET)
-        .upload(uploadedPath, pdfBytes, {
-          contentType: "application/pdf",
-          upsert: false,
-        });
+    if (!pngBytes || pngBytes.length === 0) {
+      throw new Error("Không tạo được dữ liệu ảnh PNG.");
+    }
+
+    console.log(
+      "Đã tạo PNG thành công:",
+      pngBytes.length,
+      "bytes"
+    );
+
+    // 12. Tạo tên file
+    currentStep = "Chuẩn bị tên file";
+
+    const safeName = String(student.ho_ten || "sinh-vien")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
+
+    const filePrefix =
+      `${programId}/${participantId}/${Date.now()}-${safeName}`;
+
+    uploadedPath = `${filePrefix}.pdf`;
+    uploadedPngPath = `${filePrefix}.png`;
+
+    // 13. Upload PDF
+    currentStep = "Đang tải PDF lên Supabase Storage";
+
+    const { error: uploadError } = await adminClient.storage
+      .from(BUCKET)
+      .upload(uploadedPath, pdfBytes, {
+        contentType: "application/pdf",
+        upsert: false,
+      });
 
     if (uploadError) throw uploadError;
 
-    // ==========================================
-    // LƯU DATABASE
-    // ==========================================
+    console.log("Đã upload PDF:", uploadedPath);
+
+    // 14. Upload PNG
+    currentStep = "Đang tải PNG lên Supabase Storage";
+
+    const { error: uploadPngError } = await adminClient.storage
+      .from(BUCKET)
+      .upload(uploadedPngPath, pngBytes, {
+        contentType: "image/png",
+        upsert: false,
+      });
+
+    if (uploadPngError) throw uploadPngError;
+
+    console.log("Đã upload PNG:", uploadedPngPath);
+
+    // 15. Lưu đường dẫn PDF và PNG vào database
+    currentStep = "Đang lưu đường dẫn GCN vào cơ sở dữ liệu";
 
     const certificateData = {
       participant_id: participantId,
       so_chung_nhan: soChungNhan,
       file_url: uploadedPath,
+      file_png_url: uploadedPngPath,
       trang_thai: "da_phat_hanh",
       ngay_phat_hanh: issueDate,
     };
 
-    let saveError;
-
     if (existing) {
-      const result = await adminClient
+      const { error: updateError } = await adminClient
         .from("giaychungnhan")
         .update(certificateData)
         .eq("id", existing.id);
 
-      saveError = result.error;
+      if (updateError) throw updateError;
     } else {
-      const result = await adminClient
+      const { error: insertError } = await adminClient
         .from("giaychungnhan")
         .insert(certificateData);
 
-      saveError = result.error;
+      if (insertError) throw insertError;
     }
 
-    if (saveError) throw saveError;
+    // 16. Xóa file cũ sau khi đã lưu thành công
+    currentStep = "Dọn dẹp file GCN cũ";
 
-    // ==========================================
-    // XÓA FILE GCN CŨ SAU KHI LƯU THÀNH CÔNG
-    // ==========================================
+    const oldFiles = [
+      existing?.file_url,
+      existing?.file_png_url,
+    ].filter(
+      (path): path is string =>
+        !!path &&
+        path !== uploadedPath &&
+        path !== uploadedPngPath
+    );
 
-    if (
-      existing?.file_url &&
-      existing.file_url !== uploadedPath
-    ) {
+    if (oldFiles.length > 0) {
       const { error: removeError } = await adminClient.storage
         .from(BUCKET)
-        .remove([existing.file_url]);
+        .remove(oldFiles);
 
       if (removeError) {
         console.error("Không xóa được file GCN cũ:", removeError);
       }
     }
 
-    // ==========================================
-    // TRẢ KẾT QUẢ
-    // ==========================================
+    console.log("Cấp GCN thành công:", {
+      participantId,
+      uploadedPath,
+      uploadedPngPath,
+    });
 
     return NextResponse.json({
       message: "Tạo giấy chứng nhận thành công.",
       so_chung_nhan: soChungNhan,
       so_quyet_dinh: soQuyetDinh,
       ngay_phat_hanh: issueDate,
+      file_url: uploadedPath,
+      file_png_url: uploadedPngPath,
     });
   } catch (error) {
-    console.error("Auto certificate error:", error);
+    console.error("Auto certificate error tại bước:", currentStep);
+    console.error("Chi tiết lỗi:", error);
 
-    // Nếu upload thành công nhưng lưu database thất bại,
-    // xóa file vừa upload để tránh file rác.
+    // Xóa file mới nếu quá trình tạo GCN thất bại
+    const uploadedFiles = [
+      uploadedPath,
+      uploadedPngPath,
+    ].filter(Boolean);
 
-    if (uploadedPath) {
+    if (uploadedFiles.length > 0) {
       const { error: removeError } = await adminClient.storage
         .from(BUCKET)
-        .remove([uploadedPath]);
+        .remove(uploadedFiles);
 
       if (removeError) {
         console.error("Không xóa được file vừa upload:", removeError);
       }
     }
 
+    const errorMessage =
+      error instanceof Error
+        ? error.message
+        : String(error);
+
     return NextResponse.json(
       {
         message: "Không thể tạo giấy chứng nhận tự động.",
+        step: currentStep,
+        detail: errorMessage,
       },
       { status: 500 }
     );

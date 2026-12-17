@@ -47,6 +47,11 @@ export default function StudentPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [viewingId, setViewingId] = useState("");
+  const [certificateUrl, setCertificateUrl] = useState("");
+const [certificateImageUrl, setCertificateImageUrl] = useState("");
+const [certificateTitle, setCertificateTitle] = useState("");
+const [certificateOpen, setCertificateOpen] = useState(false);
+const [savingCertificate, setSavingCertificate] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -252,47 +257,155 @@ export default function StudentPage() {
   }
 
   async function handleViewCertificate(participantId: string) {
-    if (viewingId) return;
+  if (viewingId) return;
 
-    setViewingId(participantId);
+  setViewingId(participantId);
 
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
 
-      if (!token) {
-        router.replace("/sinh-vien/dang-nhap");
-        return;
-      }
-
-      const response = await fetch(
-        `/api/sinh-vien/chuong-trinh/${participantId}/giay-chung-nhan`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        alert(result.message || "Không thể xem giấy chứng nhận.");
-        return;
-      }
-
-      if (!result.signedUrl) {
-        alert("Không nhận được đường dẫn giấy chứng nhận.");
-        return;
-      }
-
-      window.open(result.signedUrl, "_blank", "noopener,noreferrer");
-    } catch {
-      alert("Không thể kết nối máy chủ.");
-    } finally {
-      setViewingId("");
+    if (!token) {
+      router.replace("/sinh-vien/dang-nhap");
+      return;
     }
+
+    const response = await fetch(
+      `/api/sinh-vien/chuong-trinh/${participantId}/giay-chung-nhan`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => null);
+      throw new Error(
+        result?.message || "Không thể tải giấy chứng nhận."
+      );
+    }
+
+    const imageData = await response.arrayBuffer();
+
+    if (!imageData.byteLength) {
+      throw new Error("Ảnh giấy chứng nhận không có dữ liệu.");
+    }
+
+    const blob = new Blob([imageData], {
+      type: "image/png",
+    });
+
+    const objectUrl = URL.createObjectURL(blob);
+
+    const selectedProgram = programs.find(
+      (item) => item.id === participantId
+    );
+
+    setCertificateTitle(
+      selectedProgram?.program?.ten_chuong_trinh ||
+        "Giấy chứng nhận"
+    );
+
+    setCertificateUrl("");
+    setCertificateImageUrl(objectUrl);
+    setCertificateOpen(true);
+  } catch (error) {
+    console.error("Lỗi xem GCN:", error);
+
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Không thể xem giấy chứng nhận."
+    );
+  } finally {
+    setViewingId("");
   }
+}
+async function handleSaveCertificateImage() {
+  if (!certificateImageUrl || savingCertificate) return;
+
+  setSavingCertificate(true);
+
+  try {
+    const response = await fetch(certificateImageUrl);
+
+    if (!response.ok) {
+      throw new Error("Không tải được ảnh giấy chứng nhận.");
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) {
+      throw new Error("Ảnh giấy chứng nhận không có dữ liệu.");
+    }
+
+    const safeName = certificateTitle
+      .replace(/[\\/:*?"<>|]/g, "")
+      .trim()
+      .replace(/\s+/g, "-");
+
+    const file = new File(
+      [blob],
+      `GCN-${safeName || "sinh-vien"}.png`,
+      { type: "image/png" }
+    );
+
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(
+      navigator.userAgent
+    );
+
+    // Điện thoại: mở bảng chia sẻ để người dùng lưu vào thư viện ảnh.
+    if (
+      isMobile &&
+      navigator.share &&
+      navigator.canShare?.({ files: [file] })
+    ) {
+      await navigator.share({
+        files: [file],
+        title: certificateTitle,
+      });
+      return;
+    }
+
+    // Máy tính hoặc trình duyệt không hỗ trợ chia sẻ file: tải trực tiếp.
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = objectUrl;
+    link.download = file.name;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      return;
+    }
+
+    console.error("Lỗi lưu GCN:", error);
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Không thể lưu ảnh giấy chứng nhận."
+    );
+  } finally {
+    setSavingCertificate(false);
+  }
+}
+
+function closeCertificate() {
+  if (certificateImageUrl.startsWith("blob:")) {
+    URL.revokeObjectURL(certificateImageUrl);
+  }
+
+  setCertificateImageUrl("");
+  setCertificateUrl("");
+  setCertificateOpen(false);
+}
 
   const filteredPrograms = programs.filter((item) =>
     item.program?.ten_chuong_trinh
@@ -496,7 +609,7 @@ export default function StudentPage() {
                       )}
 
                       {isIssued(item.trang_thai_gcn) &&
-                        item.certificate?.file_url && (
+  item.certificate?.file_url && (
                           <button
                             onClick={() => handleViewCertificate(item.id)}
                             disabled={viewingId !== ""}
@@ -515,6 +628,60 @@ export default function StudentPage() {
           </section>
         </section>
       </div>
+      {/* MODAL XEM VÀ LƯU GIẤY CHỨNG NHẬN */}
+{certificateOpen && (
+  <div
+    className="certificate-viewer-overlay"
+    onClick={closeCertificate}
+  >
+    <div
+      className="certificate-viewer"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="certificate-viewer-toolbar">
+        <div className="certificate-viewer-title">
+          <strong>{certificateTitle}</strong>
+          <span>Giấy chứng nhận của bạn</span>
+        </div>
+
+        <div className="certificate-viewer-actions">
+          <button
+            type="button"
+            className="certificate-save-btn"
+            onClick={handleSaveCertificateImage}
+            disabled={savingCertificate || !certificateImageUrl}
+          >
+            {savingCertificate ? "Đang lưu..." : "↓ Lưu GCN PNG"}
+          </button>
+
+          <button
+            type="button"
+            className="certificate-close-btn"
+            onClick={closeCertificate}
+            aria-label="Đóng giấy chứng nhận"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div className="certificate-viewer-content">
+        {certificateImageUrl ? (
+          <img
+            src={certificateImageUrl}
+            alt="Giấy chứng nhận sinh viên"
+            className="certificate-png-image"
+            draggable={false}
+          />
+        ) : (
+          <div className="certificate-image-loading">
+            Đang tạo ảnh giấy chứng nhận...
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+)}
 
       {/* MODAL THÔNG TIN SINH VIÊN */}
       {editOpen && (
@@ -1126,7 +1293,166 @@ export default function StudentPage() {
           color: #777;
           font-size: 14px;
         }
+/* GIAO DIỆN XEM VÀ LƯU GCN */
 
+.certificate-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(15, 15, 20, 0.78);
+}
+
+.certificate-viewer {
+  width: 100%;
+  max-width: 1200px;
+  height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.35);
+}
+
+.certificate-viewer-toolbar {
+  min-height: 70px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+}
+
+.certificate-viewer-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.certificate-viewer-title strong {
+  color: #a51f27;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.certificate-viewer-title span {
+  color: #777;
+  font-size: 12px;
+}
+
+.certificate-viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.certificate-save-btn {
+  min-height: 42px;
+  padding: 10px 19px;
+  border: none;
+  border-radius: 10px;
+  background: #b72d36;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.certificate-save-btn:hover {
+  background: #941e27;
+}
+
+.certificate-save-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.certificate-close-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: #f3f3f3;
+  color: #444;
+  font-size: 27px;
+  cursor: pointer;
+}
+
+.certificate-viewer-content {
+  flex: 1;
+  min-height: 0;
+  background: #525659;
+}
+
+.certificate-png-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.certificate-image-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 16px;
+}
+
+@media (max-width: 650px) {
+  .certificate-viewer-overlay {
+    padding: 0;
+  }
+
+  .certificate-viewer {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    border-radius: 0;
+  }
+
+  .certificate-viewer-toolbar {
+    min-height: 65px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .certificate-viewer-title strong {
+    font-size: 13px;
+  }
+
+  .certificate-viewer-title span {
+    font-size: 11px;
+  }
+
+  .certificate-viewer-actions {
+    gap: 7px;
+  }
+
+  .certificate-save-btn {
+    min-height: 39px;
+    padding: 9px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .certificate-close-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
         /* MODAL */
 
         .student-modal-overlay {
