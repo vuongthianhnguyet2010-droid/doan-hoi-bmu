@@ -27,11 +27,17 @@ export async function GET(request: Request) {
       await authClient.auth.getUser(token);
 
     if (authError || !authData.user) {
-      return NextResponse.json(
-        { message: "Phiên đăng nhập không hợp lệ." },
-        { status: 401 }
-      );
-    }
+  console.error("SUPABASE AUTH ERROR:", {
+    message: authError?.message,
+    status: authError?.status,
+    name: authError?.name,
+  });
+
+  return NextResponse.json(
+    { message: "Phiên đăng nhập không hợp lệ." },
+    { status: 401 }
+  );
+}
 
     const adminClient = createClient(url, secretKey, {
       auth: {

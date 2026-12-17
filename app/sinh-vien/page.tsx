@@ -52,6 +52,7 @@ const [certificateImageUrl, setCertificateImageUrl] = useState("");
 const [certificateTitle, setCertificateTitle] = useState("");
 const [certificateOpen, setCertificateOpen] = useState(false);
 const [savingCertificate, setSavingCertificate] = useState(false);
+const [certificateImageBlob, setCertificateImageBlob] = useState<Blob | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -68,8 +69,14 @@ const [savingCertificate, setSavingCertificate] = useState(false);
 
   useEffect(() => {
     async function loadData() {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
+      const { data, error: sessionError } = await supabase.auth.getSession();
+
+console.log("========== KIỂM TRA SESSION ==========");
+console.log("Session:", data.session);
+console.log("Session error:", sessionError);
+console.log("Access token:", data.session?.access_token ? "CÓ" : "KHÔNG CÓ");
+
+const token = data.session?.access_token;
 
       if (!token) {
         router.replace("/sinh-vien/dang-nhap");
@@ -256,7 +263,8 @@ const [savingCertificate, setSavingCertificate] = useState(false);
     }
   }
 
-  async function handleViewCertificate(participantId: string) {
+  
+async function handleViewCertificate(participantId: string) {
   if (viewingId) return;
 
   setViewingId(participantId);
@@ -264,6 +272,11 @@ const [savingCertificate, setSavingCertificate] = useState(false);
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
+    console.log("SESSION CHECK:", {
+  hasSession: !!data.session,
+  hasToken: !!data.session?.access_token,
+  userId: data.session?.user?.id,
+});
 
     if (!token) {
       router.replace("/sinh-vien/dang-nhap");
@@ -308,8 +321,38 @@ const [savingCertificate, setSavingCertificate] = useState(false);
         "Giấy chứng nhận"
     );
 
-    setCertificateUrl("");
-    setCertificateImageUrl(objectUrl);
+    setCertificateImageBlob(blob);
+    setCertificateUrl(objectUrl);
+
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(
+      navigator.userAgent
+    );
+
+    if (isMobile) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            resolve(reader.result);
+          } else {
+            reject(new Error("Không thể xử lý ảnh GCN."));
+          }
+        };
+
+        reader.onerror = () => {
+          reject(new Error("Không thể đọc ảnh GCN."));
+        };
+
+        reader.readAsDataURL(blob);
+      });
+
+      setCertificateImageUrl(dataUrl);
+    } else {
+      // Máy tính giữ nguyên cách hiển thị Blob URL.
+      setCertificateImageUrl(objectUrl);
+    }
+
     setCertificateOpen(true);
   } catch (error) {
     console.error("Lỗi xem GCN:", error);
@@ -323,31 +366,21 @@ const [savingCertificate, setSavingCertificate] = useState(false);
     setViewingId("");
   }
 }
+
+
 async function handleSaveCertificateImage() {
-  if (!certificateImageUrl || savingCertificate) return;
+  if (!certificateImageBlob || savingCertificate) return;
 
   setSavingCertificate(true);
 
   try {
-    const response = await fetch(certificateImageUrl);
-
-    if (!response.ok) {
-      throw new Error("Không tải được ảnh giấy chứng nhận.");
-    }
-
-    const blob = await response.blob();
-
-    if (!blob.size) {
-      throw new Error("Ảnh giấy chứng nhận không có dữ liệu.");
-    }
-
     const safeName = certificateTitle
       .replace(/[\\/:*?"<>|]/g, "")
       .trim()
       .replace(/\s+/g, "-");
 
     const file = new File(
-      [blob],
+      [certificateImageBlob],
       `GCN-${safeName || "sinh-vien"}.png`,
       { type: "image/png" }
     );
@@ -356,21 +389,26 @@ async function handleSaveCertificateImage() {
       navigator.userAgent
     );
 
-    // Điện thoại: mở bảng chia sẻ để người dùng lưu vào thư viện ảnh.
-    if (
-      isMobile &&
-      navigator.share &&
-      navigator.canShare?.({ files: [file] })
-    ) {
-      await navigator.share({
-        files: [file],
-        title: certificateTitle,
-      });
+    if (isMobile) {
+      if (
+        navigator.share &&
+        navigator.canShare?.({ files: [file] })
+      ) {
+        await navigator.share({
+          files: [file],
+          title: certificateTitle,
+        });
+        return;
+      }
+
+      alert(
+        "Trình duyệt chưa hỗ trợ chia sẻ ảnh. Vui lòng mở website bằng Chrome trên Android hoặc Safari trên iPhone."
+      );
       return;
     }
 
-    // Máy tính hoặc trình duyệt không hỗ trợ chia sẻ file: tải trực tiếp.
-    const objectUrl = URL.createObjectURL(blob);
+    // GIỮ NGUYÊN CHỨC NĂNG TẢI ẢNH TRÊN MÁY TÍNH.
+    const objectUrl = URL.createObjectURL(certificateImageBlob);
     const link = document.createElement("a");
 
     link.href = objectUrl;
@@ -387,6 +425,7 @@ async function handleSaveCertificateImage() {
     }
 
     console.error("Lỗi lưu GCN:", error);
+
     alert(
       error instanceof Error
         ? error.message
@@ -397,15 +436,18 @@ async function handleSaveCertificateImage() {
   }
 }
 
+
 function closeCertificate() {
-  if (certificateImageUrl.startsWith("blob:")) {
-    URL.revokeObjectURL(certificateImageUrl);
+  if (certificateUrl.startsWith("blob:")) {
+    URL.revokeObjectURL(certificateUrl);
   }
 
+  setCertificateImageBlob(null);
   setCertificateImageUrl("");
   setCertificateUrl("");
   setCertificateOpen(false);
 }
+
 
   const filteredPrograms = programs.filter((item) =>
     item.program?.ten_chuong_trinh
