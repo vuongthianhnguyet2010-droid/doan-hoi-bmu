@@ -57,13 +57,6 @@ function ProgramStudentsContent() {
   const [issuingId, setIssuingId] = useState("");
   const [previewingId, setPreviewingId] = useState("");
 
-  // Chỉ hiện nút lưu ảnh sau khi đã bấm xem GCN thành công
-  const [viewedCertificateIds, setViewedCertificateIds] =
-    useState<string[]>([]);
-
-  // Trạng thái đang tạo ảnh PNG
-  const [savingImageId, setSavingImageId] = useState("");
-
   // Tạo GCN hàng loạt
   const [bulkGenerating, setBulkGenerating] = useState(false);
   const [bulkProgress, setBulkProgress] = useState("");
@@ -747,10 +740,6 @@ function ProgramStudentsContent() {
       }
 
       openedWindow.location.href = result.signedUrl;
-
-      setViewedCertificateIds((prev) =>
-        prev.includes(item.id) ? prev : [...prev, item.id]
-      );
     } catch (err) {
       openedWindow.close();
 
@@ -759,146 +748,6 @@ function ProgramStudentsContent() {
           ? err.message
           : "Không thể mở giấy chứng nhận."
       );
-    }
-  }
-
-  // Lưu giấy chứng nhận thành ảnh PNG
-  async function handleSaveCertificateImage(item: Participant) {
-    const student = Array.isArray(item.students)
-      ? item.students[0]
-      : item.students;
-
-    setError("");
-    setMessage("");
-    setSavingImageId(item.id);
-
-    let pdf: { destroy: () => Promise<void> } | null = null;
-
-    try {
-      const response = await fetch(
-        `/api/admin/chuong-trinh/${programId}/sinh-vien/${item.id}/giay-chung-nhan`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.signedUrl) {
-        throw new Error(
-          result.message || "Không lấy được file giấy chứng nhận."
-        );
-      }
-
-      const pdfResponse = await fetch(result.signedUrl);
-
-      if (!pdfResponse.ok) {
-        throw new Error("Không tải được file PDF giấy chứng nhận.");
-      }
-
-      const pdfData = await pdfResponse.arrayBuffer();
-
-      const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-
-      const pdfDocument = await pdfjsLib.getDocument({
-        data: new Uint8Array(pdfData),
-      }).promise;
-
-      pdf = pdfDocument;
-
-      const page = await pdfDocument.getPage(1);
-      const viewport = page.getViewport({ scale: 2.5 });
-
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-
-      if (!context) {
-        throw new Error("Không thể tạo ảnh giấy chứng nhận.");
-      }
-
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-
-      await page.render({
-        canvasContext: context,
-        viewport,
-      }).promise;
-
-      const pngBlob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) {
-            resolve(blob);
-          } else {
-            reject(new Error("Không thể xuất ảnh PNG."));
-          }
-        }, "image/png");
-      });
-
-      const safeName = (student?.ho_ten || "Sinh-vien")
-        .replace(/[\\/:*?"<>|]/g, "-")
-        .trim();
-
-      const fileName = `GCN-${safeName}.png`;
-
-      const pngFile = new File([pngBlob], fileName, {
-        type: "image/png",
-      });
-
-      // Chia sẻ ảnh để người dùng chọn lưu vào thư viện
-      if (
-        typeof navigator.share === "function" &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [pngFile] })
-      ) {
-        try {
-          await navigator.share({
-            files: [pngFile],
-            title: `Giấy chứng nhận - ${student?.ho_ten || ""}`,
-          });
-
-          setMessage("Đã mở chức năng chia sẻ ảnh GCN.");
-        } catch (shareError) {
-          if (
-            shareError instanceof Error &&
-            shareError.name === "AbortError"
-          ) {
-            return;
-          }
-
-          throw shareError;
-        }
-      } else {
-        // Trình duyệt không hỗ trợ chia sẻ file: tải PNG về máy
-        const imageUrl = URL.createObjectURL(pngBlob);
-        const link = document.createElement("a");
-
-        link.href = imageUrl;
-        link.download = fileName;
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        window.setTimeout(() => {
-          URL.revokeObjectURL(imageUrl);
-        }, 5000);
-
-        setMessage("Đã tải ảnh GCN về thiết bị.");
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Không thể lưu ảnh giấy chứng nhận."
-      );
-    } finally {
-      if (pdf) {
-        await pdf.destroy().catch(() => {});
-      }
-
-      setSavingImageId("");
     }
   }
 
@@ -939,10 +788,6 @@ function ProgramStudentsContent() {
           result.message || "Không thu hồi được giấy chứng nhận."
         );
       }
-
-      setViewedCertificateIds((prev) =>
-        prev.filter((id) => id !== item.id)
-      );
 
       setMessage("Đã thu hồi giấy chứng nhận.");
       await loadStudents(token);
@@ -1272,26 +1117,6 @@ function ProgramStudentsContent() {
                             >
                               Xem GCN
                             </button>
-
-                            {true && (
-                              <button
-                                onClick={() =>
-                                  handleSaveCertificateImage(item)
-                                }
-                                disabled={savingImageId === item.id}
-                                style={{
-                                  ...buttonStyle,
-                                  background: "#15803d",
-                                  padding: "7px 10px",
-                                  opacity:
-                                    savingImageId === item.id ? 0.6 : 1,
-                                }}
-                              >
-                                {savingImageId === item.id
-                                  ? "Đang tạo ảnh PNG..."
-                                  : "↓ Lưu ảnh GCN"}
-                              </button>
-                            )}
 
                             <button
                               onClick={() => handleRevoke(item)}

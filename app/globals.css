@@ -144,7 +144,7 @@ hr {
 }
 
 /* =========================================
-   5. CỤM LOGO
+   5. CỤM LOGO - MỘT ẢNH DUY NHẤT
 ========================================= */
 
 .auth-logos {
@@ -152,26 +152,22 @@ hr {
   justify-content: center;
   align-items: center;
   gap: 0;
-  width: 100%;
-  height: 76px;
+  width: 421px;
+  height: 88px;
   margin: 0 auto 12px;
+  flex: 0 0 421px;
 }
 
 .auth-logos img {
   display: block;
+  width: 421px !important;
+  min-width: 421px !important;
+  max-width: none !important;
+  height: 88px !important;
+  min-height: 88px !important;
+  max-height: none !important;
+  flex: 0 0 421px !important;
   object-fit: contain;
-  max-height: 76px;
-}
-
-.auth-logos img:first-child,
-.auth-logos img:last-child {
-  width: 76px;
-  height: 76px;
-}
-
-.auth-logos img:nth-child(2) {
-  width: 215px;
-  height: 76px;
 }
 
 /* =========================================
@@ -186,8 +182,6 @@ hr {
   box-shadow: 0 8px 32px rgba(90, 25, 25, 0.10);
 }
 
-/* Tiêu đề hệ thống */
-
 .auth-title {
   color: #bd3038;
   text-align: center;
@@ -196,8 +190,6 @@ hr {
   font-weight: 700;
   margin: 0 0 12px;
 }
-
-/* Tiêu đề đăng nhập */
 
 .auth-heading {
   color: #080808;
@@ -421,26 +413,6 @@ hr {
     max-width: 550px;
   }
 
-  .auth-logos {
-    height: 68px;
-    margin-bottom: 8px;
-  }
-
-  .auth-logos img {
-    max-height: 66px;
-  }
-
-  .auth-logos img:first-child,
-  .auth-logos img:last-child {
-    width: 66px;
-    height: 66px;
-  }
-
-  .auth-logos img:nth-child(2) {
-    width: 190px;
-    height: 66px;
-  }
-
   .auth-card {
     padding: 17px 26px 18px;
   }
@@ -506,29 +478,6 @@ hr {
 
   .auth-content {
     max-width: 460px;
-  }
-
-  .auth-logos {
-    height: 65px;
-    gap: 0;
-    margin-bottom: 17px;
-  }
-
-  .auth-logos img {
-    height: 62px;
-    width: auto;
-    max-width: 31%;
-  }
-
-  .auth-logos img:first-child,
-  .auth-logos img:last-child {
-    width: 62px;
-    height: 62px;
-  }
-
-  .auth-logos img:nth-child(2) {
-    width: 170px;
-    height: 62px;
   }
 
   .auth-card {
@@ -604,8 +553,6 @@ hr {
    16. FIX KÍCH THƯỚC GIAO DIỆN ĐĂNG NHẬP
 ========================================= */
 
-/* Căn toàn bộ nội dung giữa màn hình */
-
 .auth-screen {
   height: 100vh !important;
   height: 100svh !important;
@@ -621,40 +568,11 @@ hr {
   flex-shrink: 1;
 }
 
-/* Thu nhỏ và gom logo */
-
-.auth-logos {
-  height: 62px !important;
-  gap: 0 !important;
-  margin: 0 auto 9px !important;
-}
-
-.auth-logos > img {
-  display: block !important;
-  object-fit: contain !important;
-  max-height: 60px !important;
-}
-
-.auth-logos > img:first-child,
-.auth-logos > img:last-child {
-  width: 60px !important;
-  height: 60px !important;
-}
-
-.auth-logos > img:nth-child(2) {
-  width: 170px !important;
-  height: 60px !important;
-}
-
-/* Thu nhỏ khung trắng */
-
 .auth-card {
   width: 100% !important;
   padding: 18px 25px 17px !important;
   border-radius: 27px !important;
 }
-
-/* Tiêu đề */
 
 .auth-title {
   font-size: 21px !important;
@@ -666,8 +584,6 @@ hr {
   font-size: 22px !important;
   margin-bottom: 13px !important;
 }
-
-/* Hai tab */
 
 .auth-tabs {
   padding: 4px !important;
@@ -682,8 +598,6 @@ hr {
   border-radius: 10px !important;
 }
 
-/* Nhãn và ô nhập */
-
 .auth-form label {
   font-size: 15px !important;
   margin-bottom: 5px !important;
@@ -697,16 +611,12 @@ hr {
   font-size: 15px !important;
 }
 
-/* Nút đăng nhập */
-
 .auth-submit {
   height: 50px !important;
   margin-top: 2px !important;
   border-radius: 11px !important;
   font-size: 17px !important;
 }
-
-/* Footer */
 
 .auth-footer {
   font-size: 14px !important;
@@ -727,22 +637,6 @@ hr {
 
   .auth-content {
     max-width: 460px !important;
-  }
-
-  .auth-logos {
-    height: 53px !important;
-    margin-bottom: 6px !important;
-  }
-
-  .auth-logos > img:first-child,
-  .auth-logos > img:last-child {
-    width: 52px !important;
-    height: 52px !important;
-  }
-
-  .auth-logos > img:nth-child(2) {
-    width: 150px !important;
-    height: 52px !important;
   }
 
   .auth-card {
@@ -798,22 +692,6 @@ hr {
 
   .auth-content {
     max-width: 400px !important;
-  }
-
-  .auth-logos {
-    height: 58px !important;
-    margin-bottom: 12px !important;
-  }
-
-  .auth-logos > img:first-child,
-  .auth-logos > img:last-child {
-    width: 55px !important;
-    height: 55px !important;
-  }
-
-  .auth-logos > img:nth-child(2) {
-    width: 155px !important;
-    height: 55px !important;
   }
 
   .auth-card {

@@ -49,6 +49,9 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
 
+  // Ẩn / hiện khu vực tạo hoạt động
+  const [showCreatePanel, setShowCreatePanel] = useState(false);
+
   // Trạng thái xem trước PDF
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -123,6 +126,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (
+      !showCreatePanel ||
       !token ||
       !form.ten_chuong_trinh.trim() ||
       !form.don_vi_to_chuc ||
@@ -204,6 +208,7 @@ export default function AdminPage() {
       }
     };
   }, [
+    showCreatePanel,
     token,
     form.ten_chuong_trinh,
     form.don_vi_to_chuc,
@@ -221,11 +226,37 @@ export default function AdminPage() {
   }
 
   // ==========================================
+  // MỞ KHU VỰC TẠO HOẠT ĐỘNG
+  // ==========================================
+
+  function handleOpenCreate() {
+    setShowCreatePanel(true);
+    setEditingId(null);
+    setForm(emptyForm);
+    setError("");
+    setMessage("");
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ==========================================
+  // ĐÓNG KHU VỰC TẠO HOẠT ĐỘNG
+  // ==========================================
+
+  function handleCloseCreate() {
+    setShowCreatePanel(false);
+    setPreviewUrl(null);
+    setPreviewError("");
+    setPreviewLoading(false);
+  }
+
+  // ==========================================
   // CHỈNH SỬA CHƯƠNG TRÌNH
   // ==========================================
 
   function handleEdit(program: Program) {
     setEditingId(program.id);
+    setShowCreatePanel(true);
 
     setForm({
       ten_chuong_trinh: program.ten_chuong_trinh || "",
@@ -305,6 +336,8 @@ export default function AdminPage() {
       );
 
       resetForm();
+      setShowCreatePanel(false);
+
       await loadPrograms(token);
     } catch {
       setError("Không thể kết nối máy chủ.");
@@ -346,7 +379,10 @@ export default function AdminPage() {
         return;
       }
 
-      if (editingId === program.id) resetForm();
+      if (editingId === program.id) {
+        resetForm();
+        setShowCreatePanel(false);
+      }
 
       setMessage("Đã xóa chương trình thành công.");
       await loadPrograms(token);
@@ -416,210 +452,258 @@ export default function AdminPage() {
         </button>
       </header>
 
+      {/* NÚT MỞ KHU VỰC TẠO HOẠT ĐỘNG */}
+
+      <section className="create-action">
+        {!showCreatePanel ? (
+          <div className="create-action-content">
+            <div>
+              <h2>Quản lý hoạt động</h2>
+              <p>
+                Tạo chương trình mới và thiết lập mẫu giấy chứng nhận.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="create-main-button"
+            >
+              <span className="plus-icon">+</span>
+              Tạo hoạt động
+            </button>
+          </div>
+        ) : (
+          <div className="create-action-content">
+            <div>
+              <h2>
+                {editingId ? "Chỉnh sửa hoạt động" : "Tạo hoạt động mới"}
+              </h2>
+              <p>
+                Nhập thông tin chương trình và kiểm tra mẫu giấy chứng nhận.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCloseCreate}
+              className="close-create-button"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+      </section>
+
       {/* ======================================
           FORM VÀ XEM TRƯỚC GCN
       ====================================== */}
 
-      <section className="create-layout">
-        {/* CỘT TRÁI: FORM */}
+      {showCreatePanel && (
+        <section className="create-layout">
+          {/* CỘT TRÁI: FORM */}
 
-        <div className="form-panel">
-          <h2>
-            {editingId
-              ? "Chỉnh sửa chương trình"
-              : "Thêm chương trình mới"}
-          </h2>
+          <div className="form-panel">
+            <h2>
+              {editingId
+                ? "Chỉnh sửa chương trình"
+                : "Thêm chương trình mới"}
+            </h2>
 
-          <p className="panel-description">
-            Nhập thông tin chương trình. Mẫu giấy chứng nhận sẽ tự động
-            cập nhật ở khung xem trước.
-          </p>
+            <p className="panel-description">
+              Nhập thông tin chương trình. Mẫu giấy chứng nhận sẽ tự động
+              cập nhật ở khung xem trước.
+            </p>
 
-          <form onSubmit={handleSubmit}>
-            <label style={labelStyle}>
-              Tên chương trình *
-              <input
-                style={inputStyle}
-                value={form.ten_chuong_trinh}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    ten_chuong_trinh: e.target.value,
-                  })
-                }
-                placeholder="Nhập tên chương trình"
-                required
-              />
-            </label>
+            <form onSubmit={handleSubmit}>
+              <label style={labelStyle}>
+                Tên chương trình *
+                <input
+                  style={inputStyle}
+                  value={form.ten_chuong_trinh}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      ten_chuong_trinh: e.target.value,
+                    })
+                  }
+                  placeholder="Nhập tên chương trình"
+                  required
+                />
+              </label>
 
-            <label style={labelStyle}>
-              Đơn vị tổ chức *
-              <select
-                style={inputStyle}
-                value={form.don_vi_to_chuc}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    don_vi_to_chuc: e.target.value,
-                  })
-                }
-                required
-              >
-                <option value="">-- Chọn đơn vị tổ chức --</option>
-                <option value="Đoàn Thanh niên">
-                  Đoàn Thanh niên
-                </option>
-                <option value="Hội Sinh viên">
-                  Hội Sinh viên
-                </option>
-              </select>
-            </label>
+              <label style={labelStyle}>
+                Đơn vị tổ chức *
+                <select
+                  style={inputStyle}
+                  value={form.don_vi_to_chuc}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      don_vi_to_chuc: e.target.value,
+                    })
+                  }
+                  required
+                >
+                  <option value="">-- Chọn đơn vị tổ chức --</option>
+                  <option value="Đoàn Thanh niên">
+                    Đoàn Thanh niên
+                  </option>
+                  <option value="Hội Sinh viên">
+                    Hội Sinh viên
+                  </option>
+                </select>
+              </label>
 
-            <label style={labelStyle}>
-              Số quyết định
-              <input
-                style={inputStyle}
-                value={form.so_quyet_dinh}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    so_quyet_dinh: e.target.value,
-                  })
-                }
-                placeholder="Nhập số quyết định (có thể để trống)"
-              />
-            </label>
+              <label style={labelStyle}>
+                Số quyết định
+                <input
+                  style={inputStyle}
+                  value={form.so_quyet_dinh}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      so_quyet_dinh: e.target.value,
+                    })
+                  }
+                  placeholder="Nhập số quyết định (có thể để trống)"
+                />
+              </label>
 
-            <label style={labelStyle}>
-              Ngày cấp giấy chứng nhận *
-              <input
-                type="date"
-                style={inputStyle}
-                value={form.ngay_cap_gcn}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    ngay_cap_gcn: e.target.value,
-                  })
-                }
-                required
-              />
-              <span className="field-hint">
-                Ngày này được sử dụng chung cho giấy chứng nhận của
-                tất cả sinh viên trong chương trình.
-              </span>
-            </label>
+              <label style={labelStyle}>
+                Ngày cấp giấy chứng nhận *
+                <input
+                  type="date"
+                  style={inputStyle}
+                  value={form.ngay_cap_gcn}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      ngay_cap_gcn: e.target.value,
+                    })
+                  }
+                  required
+                />
+                <span className="field-hint">
+                  Ngày này được sử dụng chung cho giấy chứng nhận của
+                  tất cả sinh viên trong chương trình.
+                </span>
+              </label>
 
-            {error && (
-              <p className="error-message">{error}</p>
-            )}
+              {error && (
+                <p className="error-message">{error}</p>
+              )}
 
-            {message && (
-              <p className="success-message">{message}</p>
-            )}
+              {message && (
+                <p className="success-message">{message}</p>
+              )}
 
-            <div className="form-actions">
-              <button
-                type="submit"
-                disabled={saving}
-                style={{
-                  ...buttonStyle,
-                  opacity: saving ? 0.65 : 1,
-                  cursor: saving ? "not-allowed" : "pointer",
-                }}
-              >
-                {saving
-                  ? "Đang lưu..."
-                  : editingId
-                    ? "Lưu thay đổi"
-                    : "Thêm chương trình"}
-              </button>
-
-              {editingId && (
+              <div className="form-actions">
                 <button
-                  type="button"
-                  onClick={resetForm}
+                  type="submit"
+                  disabled={saving}
                   style={{
                     ...buttonStyle,
-                    background: "#64748b",
+                    opacity: saving ? 0.65 : 1,
+                    cursor: saving ? "not-allowed" : "pointer",
                   }}
                 >
-                  Hủy chỉnh sửa
+                  {saving
+                    ? "Đang lưu..."
+                    : editingId
+                      ? "Lưu thay đổi"
+                      : "Thêm chương trình"}
                 </button>
-              )}
-            </div>
-          </form>
-        </div>
 
-        {/* CỘT PHẢI: XEM TRƯỚC PDF */}
-
-        <div className="preview-panel">
-          <div className="preview-heading">
-            <div>
-              <h2>Xem trước giấy chứng nhận</h2>
-              <p className="panel-description">
-                {form.don_vi_to_chuc
-                  ? `Mẫu ${form.don_vi_to_chuc}`
-                  : "Chọn đơn vị tổ chức để xem mẫu tương ứng"}
-              </p>
-            </div>
-
-            {previewUrl && (
-              <a
-                href={previewUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="open-pdf"
-              >
-                Mở PDF
-              </a>
-            )}
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      setShowCreatePanel(false);
+                    }}
+                    style={{
+                      ...buttonStyle,
+                      background: "#64748b",
+                    }}
+                  >
+                    Hủy chỉnh sửa
+                  </button>
+                )}
+              </div>
+            </form>
           </div>
 
-          <div className="preview-container">
-            {!form.ten_chuong_trinh.trim() ||
-            !form.don_vi_to_chuc ||
-            !form.ngay_cap_gcn ? (
-              <div className="preview-placeholder">
-                <div className="placeholder-icon">PDF</div>
-                <strong>Chưa có bản xem trước</strong>
-                <p>
-                  Nhập tên chương trình, chọn đơn vị tổ chức và ngày
-                  cấp để tạo bản xem trước giấy chứng nhận.
+          {/* CỘT PHẢI: XEM TRƯỚC PDF */}
+
+          <div className="preview-panel">
+            <div className="preview-heading">
+              <div>
+                <h2>Xem trước giấy chứng nhận</h2>
+                <p className="panel-description">
+                  {form.don_vi_to_chuc
+                    ? `Mẫu ${form.don_vi_to_chuc}`
+                    : "Chọn đơn vị tổ chức để xem mẫu tương ứng"}
                 </p>
               </div>
-            ) : previewLoading ? (
-              <div className="preview-placeholder">
-                <div className="preview-spinner" />
-                <strong>Đang tạo giấy chứng nhận...</strong>
-                <p>Vui lòng chờ trong giây lát.</p>
-              </div>
-            ) : previewError ? (
-              <div className="preview-placeholder">
-                <div className="placeholder-error">!</div>
-                <strong>Không thể tạo bản xem trước</strong>
-                <p>{previewError}</p>
-              </div>
-            ) : previewUrl ? (
-              <iframe
-                key={previewUrl}
-                src={previewUrl}
-                title="Xem trước giấy chứng nhận"
-                className="pdf-frame"
-              />
-            ) : (
-              <div className="preview-placeholder">
-                Đang chuẩn bị bản xem trước...
-              </div>
-            )}
-          </div>
 
-          <p className="preview-note">
-            Bản xem trước sử dụng mẫu PDF thực tế. Tên sinh viên và
-            lớp đang được hiển thị bằng dữ liệu minh họa.
-          </p>
-        </div>
-      </section>
+              {previewUrl && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="open-pdf"
+                >
+                  Mở PDF
+                </a>
+              )}
+            </div>
+
+            <div className="preview-container">
+              {!form.ten_chuong_trinh.trim() ||
+              !form.don_vi_to_chuc ||
+              !form.ngay_cap_gcn ? (
+                <div className="preview-placeholder">
+                  <div className="placeholder-icon">PDF</div>
+                  <strong>Chưa có bản xem trước</strong>
+                  <p>
+                    Nhập tên chương trình, chọn đơn vị tổ chức và ngày
+                    cấp để tạo bản xem trước giấy chứng nhận.
+                  </p>
+                </div>
+              ) : previewLoading ? (
+                <div className="preview-placeholder">
+                  <div className="preview-spinner" />
+                  <strong>Đang tạo giấy chứng nhận...</strong>
+                  <p>Vui lòng chờ trong giây lát.</p>
+                </div>
+              ) : previewError ? (
+                <div className="preview-placeholder">
+                  <div className="placeholder-error">!</div>
+                  <strong>Không thể tạo bản xem trước</strong>
+                  <p>{previewError}</p>
+                </div>
+              ) : previewUrl ? (
+                <iframe
+                  key={previewUrl}
+                  src={previewUrl}
+                  title="Xem trước giấy chứng nhận"
+                  className="pdf-frame"
+                />
+              ) : (
+                <div className="preview-placeholder">
+                  Đang chuẩn bị bản xem trước...
+                </div>
+              )}
+            </div>
+
+            <p className="preview-note">
+              Bản xem trước sử dụng mẫu PDF thực tế. Tên sinh viên và
+              lớp đang được hiển thị bằng dữ liệu minh họa.
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* ======================================
           DANH SÁCH CHƯƠNG TRÌNH
@@ -813,6 +897,80 @@ export default function AdminPage() {
           color: #64748b;
         }
 
+        .create-action {
+          background: white;
+          border-radius: 14px;
+          padding: 22px 24px;
+          margin-top: 24px;
+          border: 1px solid #e2e8f0;
+          box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+        }
+
+        .create-action-content {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 18px;
+        }
+
+        .create-action h2 {
+          color: #174783;
+          font-size: 19px;
+          margin: 0;
+        }
+
+        .create-action p {
+          color: #64748b;
+          font-size: 13px;
+          margin: 7px 0 0;
+          line-height: 1.5;
+        }
+
+        .create-main-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          padding: 12px 22px;
+          border: none;
+          border-radius: 9px;
+          background: #174783;
+          color: white;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+          box-shadow: 0 4px 10px rgba(23, 71, 131, 0.16);
+          transition: background 0.2s, transform 0.2s;
+        }
+
+        .create-main-button:hover {
+          background: #103765;
+          transform: translateY(-1px);
+        }
+
+        .plus-icon {
+          font-size: 21px;
+          line-height: 1;
+          font-weight: 400;
+        }
+
+        .close-create-button {
+          padding: 10px 18px;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          background: white;
+          color: #475569;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.2s;
+        }
+
+        .close-create-button:hover {
+          background: #f1f5f9;
+        }
+
         .create-layout {
           display: grid;
           grid-template-columns: minmax(320px, 0.85fr) minmax(
@@ -820,7 +978,7 @@ export default function AdminPage() {
               1.15fr
             );
           gap: 20px;
-          margin-top: 24px;
+          margin-top: 20px;
           align-items: stretch;
         }
 
@@ -1015,6 +1173,19 @@ export default function AdminPage() {
           .form-panel,
           .preview-panel {
             padding: 17px;
+          }
+
+          .create-action {
+            padding: 18px;
+          }
+
+          .create-action-content {
+            align-items: stretch;
+          }
+
+          .create-main-button,
+          .close-create-button {
+            width: 100%;
           }
 
           .admin-header h1 {

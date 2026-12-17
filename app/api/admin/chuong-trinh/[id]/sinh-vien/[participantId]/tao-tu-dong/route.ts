@@ -1,8 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { generateCertificatePdf } from "@/app/lib/generate-certificate-pdf";
-import { generateCertificatePng } from "@/app/lib/generate-certificate-png";
+import { generateCertificatePdf } from "@/app/lib/generate-certificate-pdf"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -246,9 +245,13 @@ export async function POST(
     // 11. Chuyển PDF thành PNG
     currentStep = "Đang chuyển PDF thành ảnh PNG";
 
-    const pngBytes = await generateCertificatePng(
-      new Uint8Array(pdfBytes)
-    );
+    const { generateCertificatePng } = await import(
+  "@/app/lib/generate-certificate-png"
+);
+
+const pngBytes = await generateCertificatePng(
+  new Uint8Array(pdfBytes)
+);
 
     if (!pngBytes || pngBytes.length === 0) {
       throw new Error("Không tạo được dữ liệu ảnh PNG.");
