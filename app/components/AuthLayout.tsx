@@ -21,23 +21,9 @@ export default function AuthLayout({
       <div className="auth-content">
         <div className="auth-logos">
           <Image
-            src="/logo-doan.png"
-            alt="Đoàn Thanh niên"
-            width={88}
-            height={88}
-            priority
-          />
-          <Image
-            src="/logo-bmu.png"
-            alt="BMU"
-            width={245}
-            height={88}
-            priority
-          />
-          <Image
-            src="/logo-hoi-sinh-vien.png"
-            alt="Hội Sinh viên"
-            width={88}
+            src="/logo-doan-hoi-bmu.png"
+            alt="Đoàn Thanh niên - BMU - Hội Sinh viên"
+            width={421}
             height={88}
             priority
           />

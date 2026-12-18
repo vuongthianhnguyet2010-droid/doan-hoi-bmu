@@ -152,21 +152,21 @@ hr {
   justify-content: center;
   align-items: center;
   gap: 0;
-  width: 421px;
-  height: 88px;
+  width: 280px;
+  height: auto;
   margin: 0 auto 12px;
-  flex: 0 0 421px;
+  flex: 0 0 280px;
 }
 
 .auth-logos img {
   display: block;
-  width: 421px !important;
-  min-width: 421px !important;
-  max-width: none !important;
-  height: 88px !important;
-  min-height: 88px !important;
+  width: 280px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
   max-height: none !important;
-  flex: 0 0 421px !important;
+  flex: 0 0 280px !important;
   object-fit: contain;
 }
 
@@ -698,22 +698,30 @@ hr {
     padding: 20px 17px !important;
   }
 }
+
+/* =========================================
+   17. KÍCH THƯỚC LOGO TRÊN ĐIỆN THOẠI
+========================================= */
+
 @media (max-width: 600px) {
-  .auth-logos {
-    width: 140px !important;
+  .auth-content .auth-logos {
+    width: 120px !important;
     height: auto !important;
-    flex: 0 0 auto !important;
+    min-width: 120px !important;
+    max-width: 120px !important;
+    flex: 0 0 120px !important;
     margin: 0 auto 12px !important;
   }
 
-  .auth-logos img {
-    width: 140px !important;
-    min-width: 140px !important;
-    max-width: 140px !important;
+  .auth-content .auth-logos img {
+    display: block !important;
+    width: 120px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    flex: 0 0 140px !important;
-    object-fit: contain;
+    flex: 0 0 120px !important;
+    object-fit: contain !important;
   }
 }
