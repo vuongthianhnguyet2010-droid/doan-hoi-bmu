@@ -607,16 +607,24 @@ function ProgramStudentsContent() {
           const result = await response.json();
 
           if (!response.ok) {
-            throw new Error(
-              result.message || "Không tạo được giấy chứng nhận."
-            );
-          }
+  throw new Error(
+    [
+      result.message || "Không tạo được giấy chứng nhận.",
+      result.step ? `Bước lỗi: ${result.step}` : "",
+      result.detail ? `Chi tiết: ${result.detail}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n")
+  );
+}
 
-          success++;
-        } catch {
-          failed++;
-          failedNames.push(studentName);
-        }
+         } catch (err) {
+  failed++;
+  const reason =
+    err instanceof Error ? err.message : "Lỗi không xác định";
+
+  failedNames.push(`${studentName}: ${reason}`);
+}
       }
 
       await loadStudents(token);
