@@ -1526,7 +1526,7 @@ export default function AdminPage() {
           }
         }
 
-        @media (max-width: 700px) {
+        @media (max-width: 350px) {
           .admin-header {
             display: flex;
             flex-direction: column;
