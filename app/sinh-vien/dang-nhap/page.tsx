@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
@@ -20,6 +20,18 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotMessage, setForgotMessage] = useState("");
   const [forgotError, setForgotError] = useState("");
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+
+  // ĐẾM NGƯỢC THỜI GIAN CHỜ GỬI LẠI EMAIL
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+
+    const timer = setInterval(() => {
+      setForgotCooldown((current) => Math.max(0, current - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [forgotCooldown]);
 
   // ĐĂNG NHẬP SINH VIÊN BẰNG MSSV
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
@@ -69,6 +81,11 @@ export default function LoginPage() {
     e: React.FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
+
+    if (forgotCooldown > 0) {
+      return;
+    }
+
     setForgotLoading(true);
     setForgotError("");
     setForgotMessage("");
@@ -86,13 +103,30 @@ export default function LoginPage() {
 
       const result = await response.json();
 
+      if (response.status === 429) {
+        const retryAfter = Math.max(
+          1,
+          Number(result.retryAfter) || 60
+        );
+
+        setForgotCooldown(retryAfter);
+        setForgotError(result.message || "Vui lòng chờ trước khi gửi lại email.");
+        return;
+      }
+
       if (!response.ok) {
+        // API đã giữ lượt gửi nhưng Supabase không gửi được email.
+        if (response.status === 502) {
+          setForgotCooldown(60);
+        }
+
         setForgotError(
           result.message || "Không thể gửi yêu cầu. Vui lòng thử lại."
         );
         return;
       }
 
+      setForgotCooldown(60);
       setForgotMessage(
         result.message ||
           "Nếu email BMU có tài khoản sinh viên hợp lệ, hệ thống sẽ gửi liên kết khôi phục đến email đó. Vui lòng kiểm tra hộp thư và thư mục Spam."
@@ -158,13 +192,28 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={forgotLoading}
+            disabled={forgotLoading || forgotCooldown > 0}
             className="auth-submit"
           >
             {forgotLoading
               ? "ĐANG GỬI EMAIL..."
-              : "GỬI EMAIL KHÔI PHỤC"}
+              : forgotCooldown > 0
+                ? `GỬI LẠI SAU ${forgotCooldown} GIÂY`
+                : "GỬI EMAIL KHÔI PHỤC"}
           </button>
+
+          {forgotCooldown > 0 && (
+            <p
+              style={{
+                textAlign: "center",
+                fontSize: 13,
+                color: "#64748b",
+                marginTop: 10,
+              }}
+            >
+              Vui lòng chờ {forgotCooldown} giây trước khi gửi lại email xác thực.
+            </p>
+          )}
 
           <button
             type="button"

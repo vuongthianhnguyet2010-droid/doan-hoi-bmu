@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -28,7 +27,7 @@ export async function POST(request: NextRequest) {
     const secretKey = process.env.SUPABASE_SECRET_KEY!;
 
     if (!url || !publishableKey || !secretKey) {
-      console.error("Thiếu cấu hình Supabase trong .env.local");
+      console.error("Thiếu cấu hình Supabase.");
 
       return NextResponse.json(
         { message: "Máy chủ chưa được cấu hình đầy đủ." },
@@ -51,10 +50,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
     if (studentError) {
-      console.error(
-        "Lỗi truy vấn sinh viên:",
-        studentError.message
-      );
+      console.error("Lỗi truy vấn sinh viên:", studentError.message);
 
       return NextResponse.json(
         { message: "Không thể kiểm tra thông tin sinh viên." },
@@ -68,12 +64,63 @@ export async function POST(request: NextRequest) {
         "Nếu email BMU có tài khoản sinh viên hợp lệ, hệ thống sẽ gửi liên kết khôi phục đến email đó.",
     });
 
-    if (
-      !student ||
-      !student.email ||
-      !student.auth_user_id
-    ) {
+    if (!student || !student.email || !student.auth_user_id) {
       return successResponse;
+    }
+
+    // KIỂM TRA VÀ GIỮ CHỖ GỬI EMAIL TRONG 60 GIÂY
+    const { data: allowed, error: limitError } =
+      await adminClient.rpc("claim_password_reset_slot", {
+        p_email: normalizedEmail,
+      });
+
+    if (limitError) {
+      console.error(
+        "Lỗi kiểm tra giới hạn gửi email:",
+        limitError.message
+      );
+
+      return NextResponse.json(
+        { message: "Không thể xử lý yêu cầu lúc này." },
+        { status: 500 }
+      );
+    }
+
+    if (!allowed) {
+      const { data: limitRecord, error: recordError } =
+        await adminClient
+          .from("password_reset_rate_limits")
+          .select("last_requested_at")
+          .eq("email", normalizedEmail)
+          .maybeSingle();
+
+      if (recordError) {
+        console.error("Lỗi đọc thời gian gửi email:", recordError.message);
+
+        return NextResponse.json(
+          { message: "Không thể kiểm tra thời gian gửi lại." },
+          { status: 500 }
+        );
+      }
+
+      const lastRequestedAt = limitRecord?.last_requested_at
+        ? new Date(limitRecord.last_requested_at).getTime()
+        : Date.now();
+
+      const elapsedSeconds = Math.floor(
+        (Date.now() - lastRequestedAt) / 1000
+      );
+
+      const retryAfter = Math.max(1, 60 - elapsedSeconds);
+
+      return NextResponse.json(
+        {
+          success: false,
+          retryAfter,
+          message: `Vui lòng chờ ${retryAfter} giây trước khi gửi lại email khôi phục.`,
+        },
+        { status: 429 }
+      );
     }
 
     const authClient = createClient(url, publishableKey, {
